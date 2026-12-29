@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<title>Answer key</title>
+<link rel="icon" href="/static/art/icon.png">
+<link rel="apple-touch-icon" href="/static/art/icon.png">
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/host.css?v=1">
+</head>
+<body>
+<div id="offline" role="status" hidden>Reconnecting…</div>
+<form id="start" hidden>
+  <h1>Answer key</h1>
+  <input id="code" type="text" autocapitalize="off" autocomplete="off" aria-label="Host code" placeholder="Host code">
+  <p class="err" id="bad" role="alert"></p>
+  <button class="go">Open</button>
+</form>
+<div class="host" id="host" hidden>
+  <div class="keys">
+    <h1>Answer key</h1>
+    <div id="out">Loading…</div>
+  </div>
+</div>
+<script src="/party.js"></script>
+<script src="/static/common.js?v=1"></script>
+<script>
+var asked = false;
+hostPage(function () {  // the same code form as the controls; the key itself is fetched once
+  if (asked) return;
+  asked = true;
+  call("/api/key").then(show, function () { asked = false; $("out").textContent = "No connection. Trying again…"; });
+});
+$("host").insertBefore(navBar("key"), $("host").firstChild);
+function show(k) {
+  function list(items, line) { return el("ol", items.map(function (q) { return el("li", line(q)); })); }
+  function sums(items) { var m = list(items, function (p) { return p.text + " = " + p.answer; }); m.className = "mathkey"; return m; }
+  fill($("out"), [
+    el("h2", GAMES.trivia), list(k.trivia, function (q) { return [q.text + " ", el("strong", LETTERS[q.answer] + ". " + q.choices[q.answer])]; }),
+    el("h2", "Guess the Movie"), list(k.movies, function (q) { return el("strong", LETTERS[q.answer] + ". " + q.title + " (" + q.year + ")"); }),
+    el("h2", GAMES.math), sums(k.math)]);
+}
+</script>
+</body>
+</html>

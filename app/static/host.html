@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<title>Host controls</title>
+<link rel="icon" href="/static/art/icon.png">
+<link rel="apple-touch-icon" href="/static/art/icon.png">
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/host.css?v=1">
+</head>
+<body>
+<div id="offline" role="status" hidden>Reconnecting…</div>
+<form id="start" hidden>
+  <h1>Host controls</h1>
+  <input id="code" type="text" autocapitalize="off" autocomplete="off" aria-label="Host code" placeholder="Host code">
+  <p class="err" id="bad" role="alert"></p>
+  <button class="go" id="enter">Open controls</button>
+  <a href="/">Back to the game</a>
+</form>
+<div class="host run" id="host" hidden>
+  <ol id="steps" class="line"></ol>
+  <section id="now"></section>
+  <section id="tools" class="pad"></section>
+  <section id="sales" class="pad"></section>
+  <section id="older" class="pad"></section>
+  <form id="count" class="pad" novalidate hidden>
+    <label>How many prizes? <input id="prizes" type="number" inputmode="numeric" min="1" max="60"></label>
+    <p id="kept" aria-live="polite"></p>
+    <p id="each"></p>
+    <p class="soft">22 to 26 prizes worked best in testing for 11 players.</p>
+    <button class="quiet">Save the prize count</button>
+  </form>
+  <div class="pad">
+    <button id="other" class="quiet" aria-expanded="false" aria-controls="games">Play a different game</button>
+    <div class="tabs" id="games" hidden>
+      <button data-game="warmup">Warm-up</button><button data-game="trivia">Trivia</button><button data-game="movies">Movies</button><button data-game="math">Math</button>
+      <button data-game="lobby">Join screen</button><button data-game="auction">Auction</button><button data-game="final" id="final">Results</button>
+    </div>
+  </div>
+  <div class="dock"><div><p class="err" id="err" role="alert"></p><button class="go" id="main"></button><button id="force" hidden></button></div></div>
+</div>
+<script src="/party.js"></script>
+<script src="/static/common.js?v=1"></script>
+<script>
+var s = null;
+var refresh = hostPage(function (n) {
+  var sold = !!s && settles(s, n), at;
+  var news = s && !sold && (n.phase === "revealed" && s.phase !== "revealed" || n.game === "auction" && spot(n) !== spot(s) && document.activeElement !== $("prizes"));
+  if (sold) { $("now").style.minHeight = $("now").offsetHeight + "px"; at = $("tools").getBoundingClientRect().top; }  // a shorter headline pulls nothing up
+  else if (s && spot(n) !== spot(s)) $("now").style.minHeight = "";
+  s = n; draw(); moved(n);
+  if (sold) {  // a longer one: scroll with it, and if the buttons still moved, rest them after all
+    scrollBy(0, $("tools").getBoundingClientRect().top - at);
+    if (Math.abs($("tools").getBoundingClientRect().top - at) > 1) restUntil = Date.now() + 3000;
+  }
+  rest();
+  if (news) scrollTo(0, 0);  // the fastest three, the high bid or the sale is at the top
+});
+function bidding(n) { return !!n && n.game === "auction" && n.auction.phase === "open"; }
+setInterval(function () { if (bidding(s)) refresh(); }, 500);  // bids move fast: ask twice a second, like the players' phones
+/* In the auction the clock can move a button under a thumb, so every button rests along with the big one. */
+function rest() {
+  var yes = !!s && (s.game === "auction" || s.game === "final") && Date.now() < restUntil;
+  document.querySelectorAll("#host button:not(#main):not(#force)").forEach(function (b) { b.disabled = yes; });
+}
+setInterval(rest, 200);
+$("count").onsubmit = function (e) { e.preventDefault(); $("prizes").blur(); var v = $("prizes").value; sent({ action: "prizes", n: v === "" ? null : Number(v) }); };
+function perPrize() {
+  var room = s.auction.room, kept = s.auction.prizes, typed = $("prizes").value, n = Number(typed);
+  $("each").textContent = money(room) + " in the room" + (n >= 1 && n <= 60 ? ", about " + money(Math.round(room / n)) + " a prize" : "");
+  $("kept").textContent = typed !== String(kept || "") ? "Not saved yet" : kept ? "Saved: " + kept + (kept === 1 ? " prize" : " prizes") : "";
+}
+$("prizes").oninput = perPrize;
+$("host").insertBefore(navBar("host"), $("host").firstChild);
+/* Leaving an open question, or showing everyone the final score, takes a second tap. */
+document.querySelectorAll("[data-game]").forEach(function (b) {
+  twice(b, b.textContent, { action: "game", game: b.dataset.game }, function () { return b.dataset.game !== s.game && (s.phase === "open" || b.id === "final"); });
+});
+
+function act(body) { return sent(body); }
+function openGames(yes) { $("games").hidden = !yes; $("other").setAttribute("aria-expanded", yes); }
+$("other").onclick = function () { openGames($("games").hidden); if (!$("games").hidden) $("games").scrollIntoView(false); };
+var shown = null, saved;
+function draw() {
+  var a = s.auction;
+  if (shown !== s.game) { shown = s.game; openGames(false); }
+  document.querySelectorAll("[data-game]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.game === s.game); });
+  part("steps", [s.game, s.phase, s.next_game, doneList()], steps);
+  part("now", [s.game, s.q, s.phase, s.joined, s.locked_in, s.waiting_names, s.phase === "revealed" && s.fastest, s.no_answer, s.picked, s.void, s.clip_ready, s.screen_on, s.race, here(), leaders(), s.players.filter(function (p) { return p.shared; }).map(function (p) { return p.n; }),
+    s.game === "auction" && [a.phase, a.prize, a.prizes, a.next, a.again, a.high]], now);
+  $("host").classList.toggle("open", s.phase === "open" || bidding(s));
+  part("tools", [s.game, s.phase, s.void, a && [a.phase === "open", a.prize, a.next, a.again, a.sales.length]], tools);
+  part("sales", [s.game, a && a.sales], function () {
+    var rows = sales(); return rows.length ? [el("h2", s.game === "final" ? "Who won what" : "Sold"), rows[0]] : [];
+  });
+  part("older", a && a.sales, function () { return sales().slice(1); });
+  /* The newest sale and its Undo show without scrolling: above the buttons, except while bidding, when Cancel comes first. */
+  var below = bidding(s) ? $("sales") : s.game === "final" ? $("count") : $("older");
+  if ($("tools").nextElementSibling !== below) $("host").insertBefore($("tools"), below);
+  $("count").hidden = !(s.game === "auction" && a.phase !== "open");
+  if (s.game === "auction") {
+    if (saved !== a.prizes) {  // a number being typed stays, even when the other host saves one
+      if ($("prizes").value === String(saved || "")) $("prizes").value = a.prizes || "";
+      saved = a.prizes;
+    }
+    perPrize();
+  }
+  tick();
+}
+function button(kind, label, body) { var b = el("button." + kind, label); b.onclick = function () { act(body); }; return b; }
+function tools() {
+  if (s.game === "auction") return s.auction.phase === "open" ? [twice(el("button.quiet"), "Cancel this one", { action: "cancel" })]
+    : s.auction.again.map(function (n) { return button(s.auction.next ? "quiet" : "go", "Start Prize " + n + " again", { action: "start", n: n }); });
+  if (s.game === "final") return s.auction.sales.length || s.auction.again.length ? [button("quiet", "Back to the auction", { action: "game", game: "auction" })] : [];
+  if (s.phase !== "revealed") return [];
+  return [button("quiet", s.void ? "Count this question again" : "Don't count this question", { action: s.void ? "count" : "void" })];
+}
+/* Every sale, newest first, so a mistake can be taken back. */
+function sales() {
+  return (s.auction ? s.auction.sales : []).slice().reverse().map(function (x) {
+    return el("div.row", [el("span.who", ["Prize " + x.prize, el("div.soft", x.name)]), el("span.val.d", money(x.amount)), twice(el("button"), "Undo", { action: "undo", n: x.prize })]);
+  });
+}
+
+/* Where the evening is. The server doesn't list what was played, so "done" is claimed only for a game that paid somebody,
+   or one that is finished on this screen (the warm-up pays nothing, so this page remembers seeing it finish). */
+var ORDER = [["warmup", "Warm-up"], ["trivia", "Trivia"], ["movies", "Movies"], ["math", "Math"], ["auction", "Auction"], ["final", "Final"]];
+var warmed = false;
+function played(game) {
+  if (s.game === game && s.phase) return s.phase === "done";
+  if (game === "warmup") return warmed && s.next_game !== "warmup";
+  if (game === "auction") return s.game === "final" && s.auction.sales.length > 0;
+  return s.players.some(function (p) { return p.scores[game] > 0; });
+}
+function doneList() {
+  if (s.game === "warmup" && s.phase === "done") warmed = true;
+  return ORDER.map(function (o) { return o[0] !== "final" && played(o[0]); });
+}
+function steps() {
+  var done = doneList(), keys = ORDER.map(function (o) { return o[0]; }), at = keys.indexOf(s.game);
+  var live = s.game === "auction" || at >= 0 && s.phase && s.phase !== "done", next = keys.indexOf(s.next_game || "final");
+  if (s.next_game === s.game) next = at + 1;
+  return ORDER.map(function (o, i) {
+    var how = (live || s.game === "final") && i === at ? "now" : i === next ? "next" : done[i] ? "done" : "";
+    return el("li" + (how ? "." + how : ""), [o[1], el("b", how)]);
+  });
+}
+
+/* Between games: has everyone caught up? */
+function here() {
+  if (s.phase === "open" || !s.players.length) return null;
+  var gone = s.players.filter(function (p) { return p.away; }).map(function (p) { return p.name; }), n = s.players.length;
+  if (s.phase === "revealed" && !gone.length) return null;  // between questions, only when someone is missing
+  return { big: n - gone.length, line: (gone.length ? "of " + n : "of " + n + ", all") + " guests are here", gone: gone.length && gone.length <= 8 ? "Not here: " + gone.join(", ") + "." : "" };
+}
+/* The top three: of the game just finished, otherwise of the whole evening. */
+function leaders() {
+  if (s.phase === "open" || s.phase === "revealed") return [];
+  if (s.phase === "done" && s.game === "math") return s.race.filter(function (r) { return r.right > 0; }).slice(0, 5).map(function (r) { return [r.place, [r.name, el("div.soft", r.right + " right")], secs(r.t)]; });
+  var rows = s.phase === "done" && s.game !== "warmup" ? s.board : s.players.slice().sort(function (a, b) { return a.place - b.place || a.n - b.n; });
+  return rows.filter(function (r) { return r.score > 0; }).slice(0, 3).map(function (r) { return [r.place, r.name, money(r.score)]; });
+}
+function row(place, name, value) { return el("div.row", [el("span.place.d", place), el("span.who", name), el("span.val.d", value)]); }
+function head(colour, title, line) { return el("div.head." + colour, [el("h2", title), line ? el("p", line) : null]); }
+function coming() {
+  return GAMES[s.next_game] + " is next. Nothing starts until you press the button.";
+}
+
+/* The auction, as it stands. */
+function auction() {
+  var a = s.auction, prize = "Prize " + a.prize, left = "";
+  var owed = "";
+  if (a.again.length) {
+    var last = a.again[a.again.length - 1];
+    owed = a.again.length === 1 ? "Prize " + last + " has no owner yet" : "Prizes " + a.again.slice(0, -1).join(", ") + " and " + last + " have no owner yet";
+  }
+  if (!a.next) left = owed;  // the big button would finish: say what is still on the table
+  if (a.phase === "open") {
+    var clock = el("span.d.clock"), call = el("strong.going"); clock.id = "secs"; call.id = "going";
+    return el("div.bids.ink", [el("div.top", [el("h2", prize + " of " + a.prizes), clock]),
+      el("b.d", a.high ? money(a.high.amount) : "No bids"), el("p", a.high ? [bear(a.high.bear), a.high.name] : "The first bid is " + money(a.lowest) + " or more."), call]);
+  }
+  if (a.phase === "sold") return head("gold", prize + " sold", a.high.name + " pays " + money(a.high.amount) + ". Hand it over." + (left && " " + left + "."));
+  if (a.phase === "passed") return head("ice", "No bids on " + prize, left ? left + "." : "You can start it again later.");
+  if (a.phase === "setup") return a.prizes ? head("lake", a.prizes === 1 ? "1 prize is set" : a.prizes + " prizes are set", "Tap the big button to show the rules.")
+    : head("lake", "Set up the auction", "Count the prizes, type the number below and save it.");
+  if (a.phase === "rules") return head("lake", "Auction rules are showing", "Hold up Prize " + a.next + ", then tap the big button.");
+  return a.next ? head("lake", "Prize " + a.next + " is next", "Hold it up, then tap the big button." + (owed && " " + owed + "."))
+    : left ? head("gold", left, "Start one below, or finish the auction.") : head("lake", "Every prize has an owner", "Finish the auction when you're ready.");
+}
+
+/* What is on now. After a reveal the fastest three come first. */
+function now() {
+  var out = [], warn = s.screen_on ? null : el("p.warn", "The big screen isn't connected. Open " + SITE + "/screen on the laptop.");
+  var practice = s.game === "warmup", math = s.game === "math";
+  if (s.phase !== "open" && !bidding(s)) out = s.players.filter(function (p) { return p.shared; }).map(function (p) {
+    var fine = el("button", "Both are theirs");
+    fine.onclick = function () { act({ action: "dismiss", n: p.n }); };
+    return el("div.warn.two", [el("p", "Two phones are playing as " + p.name + ". If one is somebody else, keep the phone that joined first."), twice(el("button"), "Keep the first phone", { action: "keep", n: p.n }), fine]);
+  });
+  if (s.game === "auction") return out.concat(warn, auction());
+  // money not spent is worth nothing, so no ranking here: the sales below say who won what
+  if (s.game === "final") return out.concat(warn, head("lake", "Results are showing", s.auction.sales.length ? "Who won what is below." : "No prizes were sold."));
+  if (s.phase === "revealed") {
+    if (s.void) out.push(head("ice", "Not counted", "Nobody gets paid for this one."));
+    else if (s.fastest.length) {
+      var third = s.fastest[Math.min(2, s.fastest.length - 1)].t;  // a tie for third pays all of them
+      out.push(head("gold", practice ? "Fastest three" : "Fastest three, $5 each", practice ? "Just practice, nobody gets paid." : "Question " + (s.q + 1) + ". Already added to their money."));
+      out.push(el("div.pad", s.fastest.filter(function (f) { return f.t <= third; }).map(function (f) {
+        var place = 1 + s.fastest.filter(function (x) { return x.t < f.t; }).length;
+        return el("div.row", [el("span.place.d", nth(place)), el("span.who", [f.name, el("div.soft", f.title)]), el("span.val.d", secs(f.t))]);
+      })));
+    } else out.push(head("ice", "Nobody got this one"));
+  }
+  out.push(warn);
+  if (!s.phase) out.push(head("lake", s.joined + (s.joined === 1 ? " phone has joined" : " phones have joined"), coming()));
+  else if (s.phase === "done") out.push(head("lake", GAMES[s.game] + " is finished", (practice ? "Practice is over. The next game counts. " : "") + coming()));
+  else if (s.phase === "intro") out.push(head("lake", GAMES[s.game] + " rules are showing", "Everyone is reading the rules. Tap the big button below to put the " + (math ? "problems" : "first question") + " on every phone."));
+  else if (s.phase === "open") {
+    out.push(head("water", math ? "The race is on" : practice ? "Warm-up question is open" : "Question " + (s.q + 1) + " of " + s.total + " is open", GAMES[s.game] + (math ? ". The results" : ". The answer") + " will show when everyone is done or time runs out."));
+    var clock = el("span.d.clock"); clock.id = "secs";
+    out.push(el("div.count.ink", [el("span", [el("b.d", s.locked_in), el("span.d", " of " + s.joined + (math ? " finished" : " answered"))]), clock]));
+  }
+  var box = [], h = here();
+  if (s.phase === "open") {
+    var names = s.waiting_names, w = el("div", !names.length
+      ? el("p.none", timeLeft(s) < 0 ? "Time's up." : s.locked_in < s.joined ? "Everyone who is here has answered." : "Everyone has answered.")
+      : names.length > 12 ? el("p.none", names.length + " still answering.")
+      : [el("h2", "Still answering"), el("div.chips", names.map(function (n) { return el("span", n + " "); }))]);
+    w.id = "waiting";
+    if (s.game === "movies") { var r = el("button.quiet", "Play the clip again"); r.onclick = function () { act({ action: "replay" }); }; box.push(r); }
+    box.push(w);
+  }
+  if (s.picked && s.question) {  // for "I did answer that one": only the server sends it, only to hosts, only after the reveal
+    s.picked.forEach(function (names, i) {
+      if (names.length) box.push(el("p.soft", [el("strong", LETTERS[i] + ". " + s.question.choices[i] + (i === s.question.answer ? " (right)" : "") + ": "), names.join(", ")]));
+    });
+  }
+  if (s.no_answer && s.no_answer.length) box.push(el("p.soft", [el("strong", "No answer: "), s.no_answer.join(", ")]));
+  if (s.game === "movies" && s.phase !== "open" && s.phase !== "done") box.push(el("p.soft", s.clip_ready ? "Next clip is loaded." : "Next clip is loading on the big screen…"));
+  if (h) box.push(el("div.here", [el("b.d", h.big), el("div", [el("strong", h.line), el("p", h.gone)])]));
+  var best = leaders();
+  if (best.length) box = box.concat(el("h2", s.phase === "done" && math ? "Math results" : "Top 3"), best.map(function (b) { return row(b[0], b[1], b[2]); }));
+  out.push(el("div.pad", box));
+  return out;
+}
+/* The clock runs between updates. */
+function tick() {
+  var c = $("secs"); if (!c || !s) return;
+  var a = bidding(s) && s.auction, left = Math.max(0, Math.ceil(a ? a.closes_at - serverNow() : Math.min(timeLeft(s), s.limit)));
+  c.textContent = left < 100 ? left + " sec" : Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + left % 60;
+  if (a) $("going").textContent = a.high ? ["", "Going once", "Going twice"][going(a)] : "";
+}
+setInterval(tick, 250);
+/* The bar at the bottom changes height (Reveal anyway comes and goes); the page keeps that much room under its last line. */
+setInterval(function () { var h = document.querySelector(".dock").offsetHeight; if (h) $("host").style.paddingBottom = h + 16 + "px"; }, 200);
+</script>
+</body>
+</html>

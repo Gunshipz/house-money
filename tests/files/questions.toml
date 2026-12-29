@@ -1,0 +1,246 @@
+# Made-up entries for the tests. Not the party's questions.
+
+[warmup]
+question = "How many days are in a week?"
+right = "Seven"
+wrong = ["Five", "Nine", "Fifteen"]
+
+[[trivia]]
+question = "In the made-up town of Alder Flats, which fruit is on the welcome sign?"
+right = "Gooseberry"
+wrong = ["Kumquat", "Persimmon", "Mulberry"]
+
+[[trivia]]
+question = "How many wheels does the Alder Flats fire wagon have?"
+right = "Five"
+wrong = ["Seven", "Nine", "Eleven"]
+
+[[trivia]]
+question = "Who painted the town water tower?"
+right = "The baker"
+wrong = ["The mayor", "A dentist", "Nobody knows"]
+
+[[trivia]]
+question = "Which animal is the mascot of the Alder Flats library?"
+right = "A badger"
+wrong = ["A heron", "A newt", "A yak"]
+
+[[trivia]]
+question = "What does the town clock play at noon?"
+right = "A polka"
+wrong = ["A waltz", "A march", "A lullaby"]
+
+[[trivia]]
+question = "Which letter fell off the diner's sign?"
+right = "R"
+wrong = ["D", "N", "E"]
+
+[[trivia]]
+question = "What color is the door of the oldest house on Fern Street?"
+right = "Purple"
+wrong = ["Yellow", "Teal", "Maroon"]
+
+[[trivia]]
+question = "What did the first shop in Alder Flats sell?"
+right = "Umbrella handles"
+wrong = ["Wagon wheels", "Candle wicks", "Fishing floats"]
+
+[[trivia]]
+question = "Which of these is painted on the school gym floor?"
+right = "A walrus"
+wrong = ["A lobster", "A moose", "A pelican"]
+
+[[trivia]]
+question = "In what year was the footbridge over Cricket Creek opened?"
+right = "1912"
+wrong = ["1892", "1932", "1952"]
+
+[[trivia]]
+question = "What is the official sandwich of the county fair?"
+right = "Pickle melt"
+wrong = ["Egg salad", "Ham and fig", "Toasted cheese"]
+
+[[trivia]]
+question = "What color are the county's garbage trucks?"
+right = "Lime green"
+wrong = ["Navy blue", "Bright red", "Plain white"]
+
+[[trivia]]
+question = "What was the old grain silo turned into?"
+right = "A climbing wall"
+wrong = ["A bakery", "A radio station", "A greenhouse"]
+
+[[trivia]]
+question = "Which invented poet wrote the town's song about muddy boots?"
+right = "Wilhelmina Thistlewood"
+wrong = ["Barnaby Quillfeather", "Cornelius Puddlefoot", "Araminta Bramblecombe"]
+
+[[trivia]]
+question = "What gives the pond behind the mill its unusual coppery color in late summer?"
+right = "Fallen tamarack needles"
+wrong = ["Old pennies", "A leaking paint shed", "Orange salamanders"]
+
+[[trivia]]
+question = "Which of these has won the pumpkin weigh-in most often?"
+right = "The Pruitt farm"
+wrong = ["The Osgood farm", "The Delacroix farm", "The Nakamura farm"]
+
+[[trivia]]
+question = "How many of anything do people ring on the bell at the harvest supper?"
+right = "Nine"
+wrong = ["Seven", "Eleven", "Thirteen"]
+
+[[trivia]]
+question = "Which street has the steepest hill in town?"
+right = "Juniper"
+wrong = ["Larkspur", "Sorrel", "Yarrow"]
+
+[[trivia]]
+question = "What is a group of the mill pond's ducks called at the fair?"
+right = "A committee"
+wrong = ["A waddle", "A kettle", "A muddle"]
+
+[[trivia]]
+question = "Counting the one behind the barn, which family has the most weather vanes?"
+right = "Abernathy"
+wrong = ["Castellano", "Whitcombe", "Oyelaran"]
+
+[[movies]]
+title = "The Paper Lighthouse"
+year = 1991
+video = "fakeclip001"
+start = 20
+wrong = ["The Tin Harbor", "Saltwater Letters", "The Last Buoy", "Foghorn Summer", "Gull Island"]
+
+[[movies]]
+title = "Midnight at the Marmalade Factory"
+year = 1974
+video = "fakeclip002"
+start = 27
+wrong = ["Marmalade Returns", "The Jam Inspector", "Orchard After Dark", "Sticky Business", "The Quince Affair"]
+
+[[movies]]
+title = "Captain Biscuit"
+year = 2003
+video = "fakeclip003"
+start = 34
+wrong = ["Captain Biscuit 2", "Sergeant Crumb", "The Flour Brigade", "Rise of the Scone", "Admiral Waffle"]
+
+[[movies]]
+title = "Seven Umbrellas"
+year = 1988
+video = "fakeclip004"
+start = 41
+wrong = ["Six Raincoats", "Puddle Street", "The Drizzle Club", "Galoshes", "Cloud Cover"]
+
+[[movies]]
+title = "The Moose Who Knew Too Much"
+year = 2011
+video = "fakeclip005"
+start = 48
+wrong = ["A Moose in Winter", "Antler Alibi", "The Elk Identity", "Bog Standard", "Northern Secrets"]
+
+[[movies]]
+title = "Orbit of the Tin Kettle"
+year = 1997
+video = "fakeclip006"
+start = 55
+wrong = ["Saucepan Station", "The Spoon Nebula", "Zero Gravy", "Lunar Ladle", "Comet Casserole"]
+
+[[movies]]
+title = "Return of the Sock Puppets"
+year = 1982
+video = "fakeclip007"
+start = 62
+wrong = ["The Sock Puppets", "Sock Puppets Forever", "The Mitten Menace", "Button Eyes", "Thread of Doom"]
+
+[[movies]]
+title = "Professor Pennywhistle"
+year = 2006
+video = "fakeclip008"
+start = 69
+wrong = ["Doctor Tambourine", "The Kazoo Academy", "Maestro Muddle", "The Oboe Incident", "Penny's Big Note"]
+
+[[movies]]
+title = "Gnome Alone at Last"
+year = 2000
+video = "fakeclip009"
+start = 76
+wrong = ["Gnome Sweet Gnome", "The Garden Heist", "Toadstool Tales", "Wheelbarrow Run", "Hedge Fund Gnomes"]
+
+[[movies]]
+title = "The Curse of the Velvet Teapot"
+year = 1999
+video = "fakeclip010"
+start = 83
+wrong = ["The Teapot Returns", "The Sugar Bowl Scrolls", "Saucer of Shadows", "The Crumpet King", "Lost Samovar"]
+
+[[movies]]
+title = "Yesterday's Bicycle"
+year = 1985
+video = "fakeclip011"
+start = 90
+wrong = ["Tomorrow's Tandem", "The Unicycle Years", "Pedal Back", "Spoke and Mirrors", "Chain Reaction"]
+
+[[movies]]
+title = "Harold Finch and the Borrowed Compass"
+year = 2001
+video = "fakeclip012"
+start = 97
+wrong = ["Harold Finch and the Missing Map", "Harold Finch and the Locked Atlas", "Harold Finch and the Paper Sextant", "Harold Finch and the Quiet Cartographer", "Harold Finch and the Last Meridian"]
+
+[[movies]]
+title = "Raiders of the Lost Casserole"
+year = 1981
+video = "fakeclip013"
+start = 104
+wrong = ["The Casserole of Doom", "The Last Potluck", "Kingdom of the Gravy Boat", "Dial of Dumplings", "Romancing the Scone"]
+
+[[movies]]
+title = "Balloons Over Bramble Hill"
+year = 2009
+video = "fakeclip014"
+start = 111
+wrong = ["Kite Season", "The Windmill Boys", "Hot Air Holiday", "Helium Heart", "Up the Chimney"]
+
+[[movies]]
+title = "The Walrus Waltz"
+year = 1971
+video = "fakeclip015"
+start = 118
+wrong = ["The Seal Samba", "Tusk Tango", "Flipper Foxtrot", "Ballroom Blubber", "Ice Floe Polka"]
+
+[[movies]]
+title = "Hopscotch Heroes"
+year = 1991
+video = "fakeclip016"
+start = 125
+wrong = ["Marbles at Dawn", "The Jump Rope Gang", "Chalk Lines", "Recess Rebels", "Four Square"]
+
+[[movies]]
+title = "Finding Fennel"
+year = 2003
+video = "fakeclip017"
+start = 132
+wrong = ["Losing Basil", "The Herb Garden", "Parsley Tide", "Thyme Flies", "Sage Advice"]
+
+[[movies]]
+title = "The Reluctant Duchess"
+year = 1987
+video = "fakeclip018"
+start = 139
+wrong = ["The Borrowed Crown", "Three Fencers", "The Man in the Velvet Hood", "Prince of Turnips", "Castle Muddle"]
+
+[[movies]]
+title = "Dinosaur Picnic"
+year = 1993
+video = "fakeclip019"
+start = 146
+wrong = ["Dinosaur Picnic II", "Fossil Lunch", "The Basket World", "Jurassic Jam", "Raptor Supper"]
+
+[[movies]]
+title = "A.J. the Extra-Friendly Neighbor"
+year = 1982
+video = "fakeclip020"
+start = 153
+wrong = ["Visitors Next Door", "The Borrowed Ladder", "Fence Line", "Porch Light", "Block Party"]

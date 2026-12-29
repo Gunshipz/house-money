@@ -1,0 +1,26 @@
+# Every push and pull request: the rules tests, then a few quick browser tests. The rest of e2e/ is run by hand.
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # the same as the Dockerfile
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v4  # node runs the page's script in the rules tests
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt pytest httpx pillow playwright==1.62.0
+      - run: pytest tests
+      - run: playwright install --with-deps chromium webkit
+      # one at a time: each starts its own server
+      - run: python e2e/phones.py join trivia
+      - run: python e2e/screens.py auction
+      - run: python e2e/hosts.py sale

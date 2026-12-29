@@ -1,0 +1,165 @@
+/* The host's panel: Run, Players, More. Flat blocks from style.css; one column, 640px at most. */
+.host { max-width: 640px; margin: 0 auto; padding-bottom: 210px; word-break: break-word; }
+.host button { min-height: 52px; }
+.host h2 { font-size: 30px; }
+.pad { padding: 0 20px; }
+.host .nav { display: flex; background: var(--ink); color: var(--snow); padding: 8px 8px 0; padding-top: calc(8px + env(safe-area-inset-top)); }
+.nav a { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 52px; color: inherit; text-decoration: none; font-size: 18px; font-weight: 800; }
+.nav a.here { background: var(--snow); color: var(--ink); border-radius: 26px 26px 0 0; }
+
+/* where the evening is */
+.line { display: flex; justify-content: space-between; list-style: none; padding: 12px 6px 10px; }
+.line li { flex: 1 1 auto; margin-left: 3px; border-top: 10px solid var(--ice); padding-top: 5px; text-align: center; font-size: 12.5px; font-weight: 800; line-height: 1.2; color: var(--soft); white-space: nowrap; }
+.line li:first-child { margin-left: 0; }
+.line li.done { border-color: var(--lake); }
+.line li.now { border-color: var(--water); color: var(--lake); }
+.line li.next { border-color: var(--gold); }
+.line b { display: block; font-size: 11px; font-weight: 900; min-height: 13px; }
+@media (max-width: 379px) { .line { padding-left: 3px; padding-right: 3px; } .line li { font-size: 10.5px; margin-left: 2px; } .nav a { font-size: 16px; } }
+
+/* what is happening */
+.head { padding: 18px 20px; }
+.host .head h2 { font-size: 48px; }
+.head p { margin-top: 8px; font-weight: 800; }
+.count { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 20px; }
+.count b { font-size: 64px; }
+.count span span { font-size: 26px; }
+.count .clock { margin-left: 10px; font-size: 48px; color: var(--gold); white-space: nowrap; }
+.warn { padding: 8px 20px; background: var(--ink); color: var(--gold); font-weight: 800; font-size: 15px; }
+.bids p .bear { display: inline-block; width: 36px; height: 36px; margin-right: 8px; vertical-align: middle; }
+.warn.two button { width: 100%; margin: 8px 0 4px; }
+#now .pad > * { margin-top: 12px; }
+#now .pad > .row { margin-top: 0; }
+.chips { display: flex; flex-wrap: wrap; margin: 4px -4px 0; }
+.chips span { flex: 1 0 28%; margin: 4px; padding: 8px 6px; border: 3px dashed var(--soft); background: var(--snow); text-align: center; font-weight: 800; }
+.none { font-weight: 800; text-align: center; }
+.here { display: flex; align-items: center; }
+.here > b { flex: none; white-space: nowrap; font-size: 88px; line-height: 1; margin-right: 16px; }
+.here strong { font-size: 22px; font-weight: 900; }
+.row { display: flex; align-items: center; padding: 10px 0; border-bottom: 2px solid var(--ink); }
+.row:last-child { border-bottom: 0; }
+.row .place { flex: none; min-width: 44px; margin-right: 10px; font-size: 34px; }
+.row .who { flex: 1; min-width: 0; font-size: 22px; font-weight: 800; }
+.row .who .soft { font-size: 16px; font-weight: 600; line-height: 1.25; }
+.row .val { margin-left: 10px; font-size: 34px; white-space: nowrap; }
+
+#now .pad > .row { padding: 5px 0; }
+#tools .warn { margin: 10px -20px 0; }
+.ice { background: var(--ice); }
+
+/* the auction: the high bid and the clock, the prize count, the sales */
+.bids { padding: 10px 20px 14px; text-align: center; }
+.bids .top { display: flex; justify-content: space-between; align-items: baseline; }
+.bids .clock { margin-left: 10px; font-size: 48px; color: var(--gold); white-space: nowrap; }
+.bids > b { display: block; margin-top: 10px; font-size: 96px; line-height: 1; }
+.bids p { font-size: 26px; font-weight: 900; }
+.bids .going { display: block; min-height: 1.3em; font-size: 24px; color: var(--water); }
+#tools .go { margin-top: 12px; }
+#count { margin-top: 14px; }
+#count p { margin-top: 8px; font-weight: 800; }
+#sales h2 { margin-top: 14px; }
+#sales .row { border-bottom: 2px solid var(--ink); }
+.host #err { cursor: pointer; }  /* or old iPhones send no tap from a plain line */
+#sales button, #older button { flex: none; min-width: 92px; max-width: 120px; margin-left: 10px; padding: 4px 8px; line-height: 1.15; }
+.host form p.bal { margin-top: 12px; font-size: 22px; }
+/* a refusal, beside the button that was tapped */
+.host #err.near, .keeper > #err { position: fixed; left: 8px; right: 8px; z-index: 20; max-width: 624px; margin: 0 auto; padding: 12px; border: 3px solid var(--ink); background: var(--water); color: var(--ink); text-align: center; }
+
+/* the quiet buttons and the other games */
+.host button.quiet { display: block; width: 100%; min-height: 60px; margin-top: 14px; background: transparent; font-size: 19px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; margin-top: 8px; }
+.tabs button[aria-pressed=true] { background: var(--ink); color: var(--snow); }
+#final { grid-column: 1 / -1; }
+/* mid-question, another game is the dangerous tap: out of the way and quiet */
+.host.open #other { width: auto; min-height: 48px; margin: 16px auto 0; border: 0; font-size: 15px; font-weight: 600; text-decoration: underline; color: var(--soft); }
+
+/* the one big button */
+.dock[hidden] { display: none; }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
+.dock > div { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; }
+.dock > div { background: var(--snow); }
+.host .dock .go { min-height: 92px; font-size: 40px; border: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.host .dock .go:disabled { opacity: 1; background: var(--ice); color: var(--ink); }
+.dock #force { order: -1; margin: 8px 20px; background: var(--snow); font-size: 19px; }
+.dock .err { order: -2; padding: 8px 14px; background: var(--snow); text-align: center; border-top: 3px solid var(--water); }
+.dock .err:empty { display: none; }
+@media (max-height: 700px) {
+  .host .dock .go { min-height: 68px; font-size: 30px; } .dock #force { min-height: 48px; margin: 5px 20px; }
+  .host .nav a { min-height: 44px; } .line { padding-top: 6px; padding-bottom: 4px; }
+  .head { padding: 8px 20px; } .host .head h2 { font-size: 30px; } .head p { margin-top: 2px; font-size: 16px; }
+  .warn { padding: 4px 14px; font-size: 13px; }
+  .count { padding: 0 20px; } .count b { font-size: 44px; } .count .clock { font-size: 36px; }
+}
+@media (max-height: 420px) { .host .dock .go { min-height: 52px; font-size: 24px; } }
+
+/* players */
+.keeper #players-part, #more { padding: 0 16px; }
+.counts { display: flex; text-align: center; margin: 12px 0; }
+.counts .card { flex: 1; margin-left: 8px; padding: 6px 2px; }
+.counts .card:first-child { margin-left: 0; }
+.counts b { display: block; font-size: 30px; line-height: 1.1; font-weight: 900; }
+.counts span { display: block; font-size: 15px; line-height: 1.15; }
+#find { display: block; width: 100%; min-height: 56px; padding: 10px 14px; font-size: 21px; border: 3px solid var(--ink); background: var(--snow); -webkit-appearance: none; }
+#find::placeholder { color: var(--soft); opacity: 1; }
+#players .row .place { min-width: 34px; margin-right: 6px; font-size: 26px; }
+#players .row .who { font-size: 20px; }
+#players .total { margin: 0 8px; white-space: nowrap; font-size: 20px; }
+#players .row button { padding: 4px 10px; }
+.keeper .none { margin-top: 12px; }
+#edit { padding: 6px 12px 14px; border: 3px solid var(--ink); background: var(--snow); scroll-margin-top: 10px; }
+.host form label { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-weight: 800; }
+.host form input, .host form select { width: 55%; max-width: 220px; min-height: 52px; margin-left: 10px; padding: 8px 10px; font-size: 20px; border: 3px solid var(--ink); background: var(--snow); }
+.host form select { width: 60%; min-width: 165px; padding: 8px 4px; font-size: 18px; }
+.host form label:first-child { display: block; }
+.host form label:first-child input { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
+.host form input:disabled { opacity: .5; }
+.host .stack button { width: 100%; margin-top: 10px; }
+.keeper > #err { top: 0; }
+.keeper > #err:empty, .host #err.near:empty { display: none; }
+
+/* more */
+#more h2 { margin-top: 22px; }
+.link { display: block; margin-top: 10px; padding: 16px; border: 3px solid var(--ink); color: var(--ink); text-align: center; font-weight: 800; text-decoration: none; }
+.reset { margin-top: 18px; }
+.reset button { width: 100%; border-color: var(--water); color: var(--lake); }
+.reset p { margin-top: 6px; font-size: 16px; text-align: center; }
+
+/* answer key, on screen and on white paper */
+.keys { padding: 0 20px; }
+.keys h1 { font: 900 44px/1 Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; margin-top: 16px; }
+.keys h2 { margin-top: 22px; padding: 8px 12px; background: var(--ink); color: var(--snow); }
+.keys ol { padding-left: 30px; }
+.keys li { padding: 8px 0; border-bottom: 1px solid var(--ice); page-break-inside: avoid; }
+.keys li strong { display: block; color: var(--lake); font-weight: 900; font-size: 21px; }
+.mathkey { columns: 2; }
+.mathkey li { padding: 3px 0; }
+@media print {
+  .host { max-width: none; padding: 0; }
+  .keys { padding: 0; }
+  .keys h2 { background: none; color: #000; padding: 0; border-bottom: 2px solid #000; }
+  .keys li { padding: 2px 0; }
+  .keys li strong { display: inline; color: #000; font-size: inherit; }
+}
+.row .place.d { text-transform: none; }
+.host form input, .host form select { flex: none; }
+@media print { .host .nav { display: none; } }
+
+/* the bar is solid from edge to edge, so nothing shows through or beside it */
+.dock { background: var(--snow); border-top: 2px solid var(--ink); }
+/* a question is open: everything fits above the bar on a 390x844 phone */
+.host.open .warn { padding: 4px 14px; font-size: 13px; }
+.host.open .head { padding: 8px 20px; }
+.host.open .head h2 { font-size: 30px; }
+.host.open .head p { display: none; }
+.host.open .count { padding: 0 20px; }
+.host.open .count b { font-size: 48px; }
+.host.open .count .clock { font-size: 40px; }
+.host.open #now .pad > * { margin-top: 8px; }
+.host.open #now button.quiet { min-height: 48px; }
+.host.open #waiting h2 { font-size: 22px; }
+.host.open .chips span { flex-basis: 22%; margin: 3px; padding: 3px 4px; border-width: 2px; font-size: 15px; }
+/* a player is three lines: name, title, money per game */
+#players .row { flex-wrap: wrap; }
+#players .row .who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#players .row .who .soft { overflow: hidden; text-overflow: ellipsis; }
+#players .row .scores { width: 100%; margin: 2px 0 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

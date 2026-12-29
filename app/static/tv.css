@@ -1,0 +1,295 @@
+/* The big screen, "Prime time": flat blocks on a stage at least 1024 x 768, scaled to fill the window. style.css has the rest. */
+html, body { height: 100%; overflow: hidden; }
+.screen { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; background: var(--snow); }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-weight: 700; overflow: hidden; }
+#app { position: absolute; left: 0; top: 0; right: 0; bottom: 56px; }
+.m-done #app, .m-final #app { bottom: 0; }
+#muted { position: fixed; right: 12px; bottom: 68px; z-index: 40; padding: 6px 16px; background: var(--ink); color: var(--gold); font-size: 26px; font-weight: 900; }
+.screen .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; justify-content: space-between; background: var(--ink); color: var(--snow); font-size: 24px; font-weight: 800; white-space: nowrap; }
+.m-done .bar, .m-final .bar { display: none; }
+.bar #join { padding-left: 20px; margin-right: auto; font-size: 30px; font-weight: 900; color: var(--gold); }
+.bar #where { padding: 0 24px; }
+.bar #in { align-self: stretch; display: flex; align-items: center; padding: 0 22px; background: var(--gold); color: var(--ink); font: 900 36px/1 Big, Impact, sans-serif; text-transform: uppercase; }
+#app .a, #app .view { position: absolute; }
+.view { left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+.screen .card { text-align: center; border: 0; }
+h1, h2, p { margin: 0; }
+.fit { display: inline-block; white-space: nowrap; line-height: 1.08; vertical-align: top; }
+.fit.wrap { display: block; white-space: normal; text-align: center; }
+.fit.any { overflow-wrap: break-word; word-wrap: break-word; }
+
+/* lobby */
+.qrbox { left: 20px; top: 20px; width: 300px; height: 300px; background: var(--snow); border: 8px solid var(--gold); padding: 8px; }
+.qr { display: block; width: 100%; height: 100%; }
+.screen .sign { top: 0; height: 340px; background: var(--water); color: var(--ink); padding: 14px 16px 0; }
+.sign h1 { font-size: 72px; line-height: .92; }
+.sign .url { display: inline-block; margin-top: 4px; padding: 4px 16px; background: var(--gold); color: var(--ink); font: 900 48px/1.1 Fig, Arial, sans-serif; white-space: nowrap; }
+.sign .long { margin-top: 4px; font-size: 24px; font-weight: 900; line-height: 1.15; }
+.sign .team { margin-top: 4px; font-size: 22px; line-height: 1.25; }
+.sign .hello { margin-top: 2px; height: 30px; color: var(--ink); }
+.sign .pop { margin-top: 2px; font: 900 30px/1 Big, Impact, sans-serif; text-transform: uppercase; }
+.lobbyback { left: 0; top: 0; right: 0; height: 340px; background: var(--water); }
+.seats { left: 0; top: 0; }
+#app .house.a.on { left: 0; top: 0; transform-origin: 0 0; transition: transform .5s; }
+.house .chair, .house.on .pane { width: 100%; height: 100%; }
+.house.on .pane { display: flex; align-items: center; justify-content: center; background: var(--lake); color: var(--snow); overflow: hidden; }
+.house.on .pane > div { width: 100%; text-align: center; font-weight: 900; }
+.chair.arrive { animation: popin .45s ease-out backwards; }
+@keyframes popin { from { opacity: 0; transform: scale(.6); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(60px); } }
+
+/* rules, waiting, count */
+.screen .card.big { left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--snow); padding: 24px 40px; }
+.big h1 { font-size: 92px; color: var(--lake); }
+.big.ready h1 { max-width: 800px; }
+.rules { margin-top: 30px; width: 100%; max-width: 1100px; }
+.rules p { margin-top: 12px; padding: 16px 24px; background: var(--lake); color: var(--snow); font-size: 34px; line-height: 1.2; }
+.mid { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--lake); }
+.screen .countname { background: none; color: var(--snow); font-size: 70px; }
+.clockface { margin-top: 24px; width: 440px; height: 440px; display: flex; align-items: center; justify-content: center; background: var(--gold); border-radius: 220px 220px 0 0; }
+.count { font: 900 320px/1 Big, Impact, sans-serif; color: var(--ink); }
+.count.word { font-size: 110px; }
+.count.tick { animation: popin .3s ease-out; }
+
+/* question */
+.side { top: 0; right: 0; background: var(--water); }
+.side .arch { position: absolute; left: 24px; right: 24px; top: 20px; bottom: 0; background: var(--gold); }
+.screen .secs { text-align: center; font: 900 250px/1 Big, Impact, sans-serif; color: var(--ink); }
+.screen .unit { text-align: center; font: 900 34px/1 Big, Impact, sans-serif; text-transform: uppercase; color: var(--ink); }
+.screen .card.q { left: 0; top: 0; height: 250px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 14px 36px; background: var(--snow); text-align: left; }
+.q h2 { font: 900 54px/1.08 Fig, Arial, sans-serif; text-transform: none; }
+.q .soft { font-size: 20px; color: var(--lake); margin-bottom: 6px; }
+.screen .card.note { padding: 8px 10px; background: var(--water); color: var(--ink); font-size: 21px; line-height: 1.25; border-radius: 0; }
+.screen .choice { position: absolute; display: flex; align-items: center; font-weight: 900; }
+.choice .L { width: 68px; height: 96px; margin: 0 14px; font-size: 58px; line-height: 1; border-radius: 34px 34px 0 0; }
+.choice .words { flex: 1; min-width: 0; margin-right: 12px; }
+.choice.six .L { width: 48px; height: 66px; margin: 0 10px; font-size: 38px; }
+.roll { left: 0; right: 0; bottom: 0; background: var(--ink); }
+.mini .win { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--snow); color: var(--ink); border: 3px dashed #5b7385; font-weight: 800; }
+.mini.on .win { background: var(--lake); color: var(--snow); border: 3px solid var(--lake); font-weight: 900; }
+.view:not(.quiet) .mini.on .win { animation: none; }
+.quiet .mini.on .win { animation: popin .25s ease-out; }
+
+/* reveal */
+.screen .card.revealq { height: 150px; right: 0; align-items: center; text-align: center; }
+.screen .rv { display: block; }
+.screen .rv .words { position: absolute; margin: 0; left: 8px; right: 8px; top: 2px; height: 84px; display: flex; align-items: center; justify-content: center; text-align: center; }
+.screen .rv .L { position: absolute; left: 8px; bottom: 6px; width: 34px; height: 40px; margin: 0; font-size: 28px; border-radius: 17px 17px 0 0; }
+.screen .rv em { position: absolute; right: 12px; bottom: 4px; font: 900 36px/1 Big, Impact, sans-serif; font-style: normal; }
+.screen .rv.dim { background: var(--ice); color: var(--ink); }
+.screen .rv.dim .L { background: var(--snow); color: var(--ink); }
+.screen .rv.right { background: var(--lake); color: var(--snow); border: 8px solid var(--gold); z-index: 3; }
+.screen .rv.right .L { background: var(--gold); color: var(--ink); }
+.screen .rv.right .words { top: -4px; left: 4px; right: 4px; }
+.screen .rv.right .L { left: 4px; bottom: 2px; }
+.screen .rv.right em { right: 8px; bottom: 0; }
+.go .rv.right { animation: popin .35s ease-out .8s backwards; }
+.go .rv.dim { animation: fade .3s ease-out .5s backwards; }
+.house.pod .pane { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 12px 12px; background: var(--snow); border: 3px solid var(--ink); border-bottom: 0; text-align: center; }
+.house.pod .pane > div { width: 100%; flex: none; }
+.house.pod.first .pane { background: var(--gold); border: 0; border-radius: 170px 170px 0 0; }
+.rank1 { font-family: Big, Impact, sans-serif; font-weight: 900; line-height: 1.05; text-transform: uppercase; color: var(--lake); }
+.pod .titled { margin-top: 4px; }
+.pod .t { font-family: Big, Impact, sans-serif; font-weight: 900; line-height: 1.1; }
+.go .pod { animation: rise .45s ease-out backwards; }
+.screen .card.verdict { font: 900 90px/1.1 Big, Impact, sans-serif; text-transform: uppercase; padding: 50px 20px; background: var(--water); color: var(--ink); }
+
+/* math race */
+.screen .card.racehead { left: 0; right: 0; top: 0; height: 84px; display: flex; align-items: center; justify-content: center; background: var(--water); color: var(--ink); }
+.racehead h2 { font-size: 60px; }
+#bars { width: 100%; }
+#app .lane { position: absolute; left: 20px; right: 20px; top: 8px; display: flex; align-items: center; transition: transform .5s; }
+.screen .lane .who { width: 270px; flex: none; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--lake); color: var(--snow); font-weight: 900; }
+.lights { flex: 1; display: flex; height: 70%; margin: 0 12px; }
+.light { flex: 1; margin: 0 2px; background: var(--ice); }
+.light.on { background: var(--gold); border-bottom: 8px solid var(--ink); }
+.screen .lane .num { width: 140px; flex: none; font: 900 34px/1.2 Big, Impact, sans-serif; background: none; }
+.screen .card.empty { left: 0; right: 0; top: 240px; font-size: 44px; background: none; }
+.screen .card.others { transform: translateX(-50%); white-space: nowrap; font-size: 20px; line-height: 26px; background: none; }
+
+/* winners */
+.waterside { left: 0; top: 0; bottom: 0; background: var(--water); }
+.screen .card.head { background: none; color: var(--ink); font-size: 76px; white-space: nowrap; }
+.screen .champcard { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--gold); border-radius: 260px 260px 0 0; padding: 0 12px; }
+.medal { font: 900 150px/.95 Big, Impact, sans-serif; text-transform: uppercase; color: var(--lake); }
+.champ { font: 900 150px/1 Big, Impact, sans-serif; text-transform: uppercase; white-space: nowrap; max-width: 100%; }
+.champcard .titled { margin-top: 6px; font-size: 28px; line-height: 1.15; }
+.champcard .num { margin-top: 10px; font: 900 62px/1 Big, Impact, sans-serif; }
+.screen .row { display: flex; align-items: center; text-align: left; background: var(--snow); border-bottom: 2px solid var(--ice); }
+.screen .row.top3 { background: var(--gold); border-color: var(--ink); }
+.row i { flex: none; width: 76px; text-align: center; font: 900 34px/1 Big, Impact, sans-serif; }
+.row .who { flex: 1.2; min-width: 0; font-weight: 900; }
+.row .titled { flex: 1; min-width: 0; margin-left: 8px; font-weight: 600; }
+.row .pts { flex: none; margin: 0 14px 0 10px; font: 900 34px/1 Big, Impact, sans-serif; white-space: nowrap; }
+.screen .card.sc { background: var(--water); color: var(--ink); padding: 20px; }
+.screen .card.none { transform: translateX(-50%); white-space: nowrap; font-size: 44px; background: none; }
+.go .row { animation: fade .4s ease-out backwards; }
+.go .champcard { animation: rise .6s ease-out .3s backwards; }
+
+#stage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: var(--ink); overflow: hidden; z-index: 5; }
+#stage.under { z-index: -1; }
+/* the largest 16:9 box that fits; the player is a little bigger than it, so YouTube's title strip and logo are cut off */
+#stage .player { position: absolute; left: 50%; top: 50%; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; transform: translate(-50%, -50%); overflow: hidden; pointer-events: none; }
+#stage iframe { width: 100%; height: 100%; border: 0; transform: scale(1.18); }
+#app .mini, #app .choice, #app .house.pod { position: absolute; }
+.stand { pointer-events: none; }
+.stand .pod { pointer-events: auto; }
+.bar #in, .sign .pop { text-transform: none; }
+.sign .pop { margin-top: 0; }
+.bar #where { font-size: 28px; }
+.screen .card.big { background: var(--lake); }
+.big h1 { background: var(--gold); color: var(--ink); font-size: 120px; padding: 48px 90px 14px; max-width: 100%; border-radius: 420px 420px 0 0; }
+.big.ready h1 { font-size: 128px; max-width: 1000px; padding-top: 110px; }
+.rules { margin-top: 0; max-width: 1240px; font-size: 44px; }
+.rules p { margin-top: 10px; padding: 12px 24px; background: var(--snow); color: var(--ink); font-size: 1em; line-height: 1.15; text-transform: none; }
+#app .row { position: absolute; }
+.screen .card.others { font-size: 28px; line-height: 36px; font-weight: 900; }
+.screen .rv em { font-size: 48px; }
+.screen .rv.six .words { height: 72px; }
+.screen .rv.six.right .words { height: 68px; }  /* clear of the votes under it */
+.screen .rv .L, .screen .rv.six .L { width: 42px; height: 50px; font-size: 36px; }
+.rules p { font-family: Fig, Arial, sans-serif; font-weight: 800; }
+.screen .card.big.ruled h1 { font-size: 96px; padding-top: 36px; }
+
+/* winners, the auction and the end: lake behind */
+.m-done #app, .m-auction #app, .m-final #app { background: var(--lake); color: var(--snow); }
+.m-done #app .card.others, .m-done #app .card.none { color: var(--snow); }
+
+/* auction rules */
+.ahead { left: 160px; right: 160px; top: 8px; height: 142px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; background: var(--gold); color: var(--ink); }
+.ahead h1 { font-size: 90px; }
+.arules { overflow: hidden; line-height: 1.15; font-weight: 800; text-align: center; }
+.arules p { margin-bottom: 8px; padding: 8px 14px; background: var(--snow); color: var(--ink); break-inside: avoid; }
+.arules .no { background: var(--water); font-weight: 900; font-size: 30px; white-space: nowrap; }
+.arules .cols { column-count: 2; column-gap: 8px; }
+
+/* between prizes, and everyone's money */
+.goldarch { background: var(--gold); }
+.screen .onarch { display: flex; align-items: center; justify-content: center; color: var(--ink); text-align: center; }
+.money { font-size: 48px; }
+.screen .row.bal { justify-content: space-between; padding: 0 14px; background: var(--snow); color: var(--ink); border: 0; }
+.row.bal b { flex: none; margin-left: 8px; font: 900 46px/1 Big, Impact, sans-serif; }
+
+/* bidding */
+.top { left: 0; right: 0; top: 0; height: 88px; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; background: var(--ink); white-space: nowrap; }
+.top span { font-size: 60px; }
+.top strong { padding: 4px 18px; background: var(--gold); color: var(--ink); font-size: 40px; }
+.top em { font-style: normal; font-size: 32px; font-weight: 800; }
+.price { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.price .fit { line-height: .98; }
+.price .amt { color: var(--gold); margin-top: 12px; }
+.price .amt.pop { animation: popin .3s ease-out; }
+.price .who { display: flex; align-items: center; justify-content: center; height: 134px; margin-top: 24px; background: var(--water); color: var(--ink); }
+.tclock { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12px; background: var(--gold); color: var(--ink); }
+.tclock strong { font: 900 240px/.9 Big, Impact, sans-serif; }
+.tclock span { font-size: 34px; }
+.tclock.stale strong { font-size: 56px; margin-bottom: 90px; }
+.tclock.stale span { display: none; }
+#offline { top: auto; bottom: 0; }  /* the prize number is at the top */
+.screen .row.last { padding: 0 10px; }
+.row.last b { font-size: 38px; }
+.row.last .who .fit { line-height: 1.1; }
+.twice .price { background: var(--gold); color: var(--ink); }
+.twice .price .amt { color: var(--ink); }
+.twice .price .who { background: var(--ink); color: var(--snow); }
+.twice .tclock { background: var(--snow); }
+
+/* sold, passed, the end */
+.sold { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--gold); color: var(--ink); }
+.sold .lab { font-size: 60px; }
+.sold h2 { margin-top: 8px; font-size: 170px; }
+.sold .name { margin-top: 10px; width: 100%; }
+.sold .cost { margin-top: 18px; padding: 20px 56px 14px; font-size: 104px; line-height: 1; background: var(--lake); color: var(--snow); }
+.sold .later { margin-top: 30px; font-size: 40px; font-weight: 900; }
+
+/* ---- the bears */
+.screen .sign h1.shout { margin: .17em 0 4px; }
+.sign h1.shout + .url { margin-top: 0; } .sign .team { margin-top: 1px; }
+.chair.tall .face { height: 132px; display: flex; justify-content: center; }
+.chair.tall .face .bear { width: 132px; height: 132px; }
+.house.on .chair.tall .pane { height: 48px; }
+.nobear { display: flex; align-items: center; justify-content: center; width: 104px; height: 118px; margin-top: 14px; background: var(--ice); color: var(--ink); font: 900 76px/1 Big, Impact, sans-serif; }
+.mini.face .win { flex-direction: column; justify-content: flex-end; padding-bottom: 6px; background: #14304a; color: var(--snow); border: 0; border-radius: 999px 999px 0 0; }
+.mini.face .nobear { margin: 0; background: none; color: #5b7385; }
+.mini.face .bear { filter: brightness(0); opacity: .45; }
+.mini.face .under { height: 40px; display: flex; align-items: center; justify-content: center; }
+.mini.face.on .win { background: var(--gold); color: var(--ink); border: 0; }
+.mini.face.on .bear { filter: none; opacity: 1; }
+.mini.face.on .nobear { color: var(--ink); }
+.house.pod .pane > .bear { flex: none; margin: 0 auto 4px; }
+.hillback { left: 0; top: 0; right: 0; bottom: 0; background: #f0f7ff url(/static/art/hill.jpg) 50% 0 / cover no-repeat; }
+.racerib { left: 30px; top: 24px; font-size: 62px; z-index: 30; }
+.finish { right: 34px; top: 196px; bottom: 0; width: 44px; border: 3px solid var(--ink); border-bottom: 0;
+  background: linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%), linear-gradient(45deg, var(--ink) 25%, var(--snow) 25%, var(--snow) 75%, var(--ink) 75%); background-size: 38px 38px; background-position: 0 0, 19px 19px; }
+#app .racer { left: 0; top: 0; transition: transform .8s ease-out; }
+.racer .bear, .racer .nobear { position: absolute; left: 0; top: -8px; width: 66px; height: 66px; margin: 0; }
+.racer.odd .bear, .racer.odd .nobear { left: 46px; }  /* every other bear leans forward, so a tie is two columns of faces, not a pile */
+.racer .nobear { background: none; font-size: 54px; }
+.racer .tag { position: absolute; right: 100%; top: 6px; margin-right: 2px; height: 36px; display: flex; align-items: center; padding: 0 8px; background: var(--lake); color: var(--snow); font-weight: 900; white-space: nowrap; }
+.racer .num { margin-left: 10px; color: var(--gold); font: 900 30px/1.1 Big, Impact, sans-serif; }
+.racer.home .tag { background: var(--gold); color: var(--ink); }
+.racer.home .num { color: var(--ink); }
+.faces { display: flex; justify-content: center; }
+.faces .bear { width: 270px; height: 270px; }
+.faces .bear.two { width: 160px; height: 160px; margin: 0 6px; }
+.faces .bear + .bear { margin-left: 6px; }
+.faces:not(:empty) + .medal { font-size: 84px; }
+.row > .bear { flex: none; width: 52px; height: 52px; margin-right: 10px; }
+.row.bal > .bear { width: 46px; height: 46px; margin: 0 8px 0 -6px; }
+.row.bal .who { flex: 1; }
+.price .who > .bear { flex: none; width: 124px; height: 124px; margin-right: 16px; }
+.price .who { padding: 0 10px; }
+.buyer { display: flex; align-items: center; justify-content: center; margin-top: 10px; }
+.buyer .bear { flex: none; width: 180px; height: 180px; margin-right: 10px; }
+.sold .buyer .name { margin: 0; width: auto; }
+
+/* ---- snowballs: one layer over every view and the bar */
+#air { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; z-index: 50; }
+#air > * { position: absolute; }
+#air .ball { z-index: 3; }
+#air .splat { z-index: 2; }
+.popup .bear, .popup .nobear { width: 100%; height: 100%; margin: 0; }
+
+/* everyone's bears under the rules, and the golden bear's announcement */
+.crowd { display: flex; flex-direction: column; background: var(--water); }
+.crowd.goldup { background: var(--ink); }
+.goldline { flex: none; height: 112px; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--gold); color: var(--ink); }
+.guests { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; }
+.guest { display: flex; justify-content: center; }
+.guest .nobear { margin: 0; }
+.screen .card.big.ruled.crowded { padding: 8px 40px; }
+.screen .card.big.ruled.crowded h1 { font-size: 64px; padding: 18px 80px 6px; }
+.crowded .rules p { margin-top: 8px; padding: 6px 20px; }
+
+/* the golden bear on the winner's card */
+.champcard.gilded .faces:not(:empty) { padding: 6px 22px 0; background: var(--lake); border-radius: 999px 999px 0 0; }
+.gilded .faces .bear { width: 224px; height: 224px; }
+.gilded .faces .bear.two { width: 150px; height: 150px; }
+.champcard.gilded .faces:not(:empty) + .medal { font-size: 66px; margin-top: 4px; }
+.champcard.gilded .num { margin-top: 4px; font-size: 50px; }
+.wins { margin-top: 10px; padding: 8px 18px 6px; background: var(--ink); color: var(--gold); font: 900 40px/1 Big, Impact, sans-serif; text-transform: uppercase; white-space: nowrap; }
+
+/* the champion */
+.champback { left: 0; top: 0; right: 0; bottom: 0; background: var(--ink) url(/static/art/lake.jpg) 50% 50% / cover no-repeat; }
+.champhead { text-align: center; font-size: 84px; }
+.champhead span { display: inline-block; white-space: nowrap; line-height: .95; }
+.champhead small { display: block; font-size: 52px; line-height: 1; }
+.screen .row.runner { padding: 0 14px 0 0; background: rgba(240, 248, 247, .74); color: var(--ink); border: 0; }
+.row.runner i { width: 58px; font-size: 24px; }
+.screen .row.runner > .bear { width: 52px; height: 52px; margin: 0 10px 0 0; }
+.whose { flex: 1; min-width: 0; }
+.runner .who { display: block; height: 32px; overflow: hidden; }
+.runner small { display: block; font-size: 18px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.runner b { flex: none; margin-left: 8px; font: 900 40px/1 Big, Impact, sans-serif; }
+.screen .row.runner.tight { padding-right: 5px; }
+.runner.tight i { width: 42px; font-size: 20px; }
+.screen .row.runner.tight > .bear { width: 36px; height: 36px; margin: 0 4px 0 0; }
+.runner.tight b { margin-left: 4px; font-size: 28px; }
+.champfoot { left: 0; right: 0; bottom: 20px; display: flex; justify-content: center; }
+.plate { background: var(--ink); color: var(--snow); padding: 14px 40px 10px; text-align: center; }
+.plate .d { color: var(--gold); }
+.plate p { font-size: 32px; font-weight: 800; }
+.crown { z-index: 2; }
+.champq { display: flex; align-items: center; justify-content: center; background: var(--ice); color: var(--ink); font: 900 170px/1 Big, Impact, sans-serif; }
+.champnames { display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--gold); }

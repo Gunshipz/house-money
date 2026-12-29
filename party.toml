@@ -1,0 +1,9 @@
+# Your party. Restart the server after a change.
+
+name = "The Bear Bash"   # on the big screen and every phone
+
+# What guests type to join, such as "https://party.example.com".
+# Leave it empty at home: the big screen then shows the address it was opened with.
+address = ""
+
+minutes = 80             # guests are told "Plan on about 80 minutes": right for 11 players, the sample questions and 25 prizes

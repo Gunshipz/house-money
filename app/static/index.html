@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#52d6d3">
+<meta name="color-scheme" content="only light">
+<title>Game night</title>
+<link rel="icon" href="/static/art/icon.png">
+<link rel="apple-touch-icon" href="/static/art/icon.png">
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/phone.css?v=1">
+</head>
+<body>
+<div id="offline" role="status" hidden>Reconnecting…</div>
+<div class="phone">
+  <div class="top"><span id="face"></span><span class="id"><span id="who"></span><span id="have"></span></span><span id="where"></span></div>
+  <div id="bar" aria-hidden="true"><i></i></div>
+  <p id="shared" role="status" hidden>Another phone is playing as you too. If it isn't yours, tell a host.</p>
+  <section id="app" aria-live="polite"></section>
+  <a class="hosts" href="/host">Host sign-in</a>
+  <div class="dock" hidden><p class="err" id="err" role="alert"></p><button class="go" id="main"></button><button id="force" hidden></button></div>
+</div>
+<div id="splat" role="status" aria-live="polite"></div>
+<script src="/party.js"></script>
+<script src="/static/common.js?v=1"></script>
+<script>
+var app = $("app"), pid = store("party-pid") || "", s = null, drawn = "", picked = null, tried = 0, joinKey = "", fixing = false, picking = false, sheet = null, typed = "";
+
+/* live: the news before this was recent. After sleep or lost signal it is not, and the new screen appears without its flourish. */
+var live = false, heard = 0, woke = 0, was = "";
+/* Bidding on old news: no good reply for 3 s, so the page claims nothing and takes no bid until one arrives. */
+var good = 0;
+function stale() { return bidding() && performance.now() - good > 3000; }
+document.addEventListener("visibilitychange", function () {
+  // "may not have gone through" gets its full time again if a call or a locked screen covered it
+  if (!document.hidden && note === UNSURE && noteUntil > woke && unsureOf === (s.auction || {}).prize) noteUntil = Date.now() + 8000;
+  woke = Date.now(); good = -1e9;
+});
+/* A result that arrives live waits for the big screen's reveal; after sleep or a reload it shows at once. */
+var turn = "", holdUntil = 0, quick;
+var refresh = poll(function () { return "/api/state?pid=" + encodeURIComponent(pid); }, 1000, function (n) { if (!n.error) { live = Date.now() - heard < 3000 && Date.now() - woke > 3000; heard = Date.now(); good = performance.now(); s = n; if (noted === null) noted = price(); else if (noted !== price()) noteUntil = 0; draw(); upgrade(); clearTimeout(quick); if (bidding() || was === "pick") quick = setTimeout(refresh, 400); } }, function () { return s && bidding() ? 4000 : 0; });  // a hung request is dropped sooner while bidding
+function bidding() { return !!s.auction && s.game === "auction" && s.auction.phase === "open"; }
+/* After an upgrade of the site an open page loads itself again, but never under someone typing, during a question, or on a phone that can't remember its seat. */
+var pages = "";
+function upgrade() { pages = pages || s.pages; if (s.pages !== pages && s.me && !fixing && !picking && s.phase !== "open" && !bidding() && store("party-pid") === pid) location.reload(); }
+setInterval(function () { if (s) draw(); }, 100);  // moves the countdown along between polls
+
+/* full-height screens are sized from what is really visible: iPhone Chrome's 100vh reaches under its bars */
+function tall() { document.documentElement.style.setProperty("--h", innerHeight + "px"); }
+tall();
+addEventListener("resize", tall);
+addEventListener("orientationchange", function () { setTimeout(tall, 350); });
+addEventListener("pageshow", tall);
+document.title = PARTY;
+/* The link opened twice on one phone: joining in one tab seats them all. */
+addEventListener("storage", function (e) { if (e.key === "party-pid" && e.newValue) { pid = e.newValue; refresh(true); } });
+/* One accidental Back (an Android edge swipe) stays on this page; the next tap arms it again. */
+document.addEventListener("click", function () { if (history.state !== "in") history.pushState("in", ""); });
+
+/* "3 of 15 · 24 s", or "Prize 3 of 22" and the bidding clock: the seconds sit in the gold arch. Rebuilt only when the words change. */
+function where() {
+  var w = $("where"), a = bidding() && s.auction;
+  var n = a ? "Prize " + a.prize + " of " + a.prizes : s.me && s.q >= 0 && s.phase !== "done" && s.game !== "math" ? (s.q + 1) + " of " + s.total : "";
+  var t = a ? (stale() ? "" : Math.max(0, Math.ceil(a.closes_at - serverNow())) + "") : n && s.phase === "open" && serverNow() >= s.opens_at ? Math.max(0, Math.ceil(timeLeft(s))) + " s" : "";
+  if (w.getAttribute("data-t") === n + t) return;
+  w.setAttribute("data-t", n + t);
+  // the dot is in the words but not on screen: the arch at the right edge does its job
+  fill(w, t ? [el("i.n", [n, el("i.dot", " ·")]), document.createTextNode(" "), el("b.arch.num", t)] : [document.createTextNode(n)]);
+}
+/* The guest's balance. */
+function have() { return [el("i", "You have "), document.createTextNode(money(s.bank))]; }
+
+/* Redraws only when the screen actually changes, so a tap never lands on a button that was just replaced. */
+function draw() {
+  $("who").textContent = s.me ? s.me.name : "";
+  var over = s.phase === "open" && timeLeft(s) <= 0;
+  where();
+  var left = s.phase === "open" ? Math.min(4, Math.ceil(s.opens_at - serverNow())) : 0;  // 4 is "Get ready", without a number
+  if (!s.me || s.phase === "open" || bidding()) fixing = false;  // no seat left to rename; a question or a prize comes first
+  var calm = s.game === "lobby" || s.phase === "intro";  // the only times to choose a bear: nothing to answer, nothing to look up at
+  picking = !!s.me && (calm && !s.me.bear || picking && (calm || s.golden && s.phase === "done"));
+  var mode = !s.me || fixing ? "join" : picking ? "pick" : left > 0 ? "count" + left : s.phase === "open" ? (s.game === "math" ? "math" : "ask") : s.phase || s.game;
+  var now = [mode, s.game, s.q, s.opens_at].join("|");
+  $("shared").hidden = !(s.me && s.shared) || s.phase === "open" || bidding() || picking || fixing;  // never pushes a button away from under a thumb
+  if (now !== turn) { turn = now; holdUntil = live && was !== "pick" && /^(revealed|done|final)$/.test(mode) && !(s.game === "warmup" && mode === "done") ? Date.now() + 3000 : 0; }
+  var held = Date.now() < holdUntil;
+  hits(/^(lobby|intro|done)$/.test(mode));
+  var running = !!s.me && s.phase === "open" && s.game !== "math" && left <= 0;
+  $("bar").style.visibility = running ? "visible" : "hidden";
+  if (running) $("bar").firstChild.style.transform = "scaleX(" + Math.max(0, Math.min(1, timeLeft(s) / s.limit)) + ")";
+  var key = [mode, s.me && s.me.name, s.me && s.me.title, s.me && s.me.bear, s.game, s.q, s.opens_at, s.void, s.standing && s.standing.score, s.standing && s.standing.place, s.golden, s.gold_up, JSON.stringify(s.champion)].join("|");
+  if (mode === "ask") {
+    if (picked && picked.at !== s.opens_at) picked = null;
+    if (saved() && (!picked || picked.c !== s.mine)) picked = { at: s.opens_at, c: s.mine };
+    key += picked ? picked.c + (saved() ? "in" : "") : over ? "over" : "";
+  }
+  if (mode === "math") { loadSheet(); key += "/" + sheet.v.length + over + ((over || sheet.v.length >= s.total) && unsent()); }  // the pad stays put when an answer arrives
+  if (held) key += "hold";
+  if (mode === "auction") { key += bidding() ? "open" + [s.auction.prize, typing, winning(), stale()] : JSON.stringify([s.auction.phase, s.auction.prize, s.auction.next, s.auction.prizes, s.won, lost()]); news(); }
+  if (mode === "final") key += JSON.stringify(s.won);
+  if (mode === "join" || mode === "pick") key = mode + fixing;  // never redraw under someone typing their name or choosing
+  part("face", s.me && s.me.bear, function () { return [bear(s.me && s.me.bear)]; });
+  if (!held && s.bank !== undefined) part("have", s.bank, have);  // after the reveal, not before: the new balance would give it away
+  if (key === drawn) { if (mode === "math") tick(); if (bidding() && s.me) bids(); if (mode === "pick") heads(); fight(); return; }
+  drawn = key;
+  var kind = held ? "hold" : mode.indexOf("count") === 0 ? "count" : mode === "math" && (sheet.v.length >= s.total || over) ? "mathover" : mode === "auction" && bidding() ? "bidding" : mode;
+  app.className = kind + (live ? " live" : "") + (live && was === "join" ? " lights" : "");
+  was = mode;
+  document.body.className = kind;
+  $("who").hidden = $("have").hidden = !s.me;
+  document.querySelector(".dock").hidden = mode === "join" || mode === "pick" || !hosting;
+  if (mode === "join") join("");
+  else if (mode === "pick") pick();
+  else if (mode === "auction") auction();
+  else if (held) lookUp(mode === "revealed");
+  else if (kind === "count") fill(app, [house([el("div.window", [el("h2", GAMES[s.game]), el("div.secs.num", left > 3 ? "\u00a0" : left), el("p", "Get ready")])])]);
+  else if (mode === "ask") ask(over);
+  else if (mode === "math") math(over);
+  else if (mode === "revealed") revealed();
+  else if (mode === "done" || mode === "final") finish();
+  else lobby();
+  fight();
+}
+
+/* A screen is full-width blocks, under the top bar with the name and balance. */
+function house(front) {
+  return el("div.house", el("div.front", front));
+}
+/* How scoring works, on every waiting page. */
+function scoring() {
+  var rows = SCORING.map(function (r) { return el("p", [el("strong", r[0]), r[1]]); });
+  return el("div.card.rules", [el("h2", "How to win")].concat(rows));
+}
+/* ---- the golden bear: "gold/shark" is the shark in gold. The picker and `taken` go by the plain name. */
+function plain(id) { return id && id.replace(/^gold\//, ""); }
+function golden(id) { return id && "gold/" + plain(id); }
+/* The first round's winner: their results in gold, with their bear. lines: how they did. Somebody who never chose a bear can still pick one. */
+function goldWon(lines) {
+  if (!s.golden || s.me.bear && !lines) return null;
+  if (s.me.bear) return el("div.gilded", [el("div.plinth.arch", bear(s.me.bear, "", true)), el("h1", "You won the golden bear")].concat(lines, [el("p", "Your bear stays gold all night.")]));
+  var choose = el("button.go", "Pick a bear");
+  choose.onclick = function () { picking = true; draw(); };
+  return el("div.gilded", [el("h1", "You won the golden bear"), el("p", "First round winner. Pick a bear and it turns gold."), choose]);
+}
+
+/* ---- snowballs. The tiles are kept and only repainted, so nothing moves under a finger. */
+var targets = {}, packing = 0;
+function snowballs() {
+  var grid = el("div"), box = el("div.fight", [el("h2", "Snowball fight"), el("p", "Tap a bear to hit it on the TV."), grid]);
+  box.id = "fight"; grid.id = "targets"; box.hidden = true; targets = {};
+  return box;
+}
+function fight() {
+  var box = $("fight"), here = {};
+  if (!box) return;
+  (s.crowd || []).forEach(function (p) {
+    if (p.n === s.me.n) return;
+    var b = targets[p.n];
+    if (!b) {
+      b = targets[p.n] = el("button.target");
+      b.id = "target" + p.n; delete partKeys[b.id];
+      b.onclick = function () { lob(p.n); };
+      $("targets").appendChild(b);
+    }
+    here[p.n] = true;
+    part(b.id, [p.name, p.bear], function () {
+      b.setAttribute("aria-label", "Throw at " + p.name);
+      return [bear(p.bear) || el("span.nobear.arch", "?"), el("small", p.name)];
+    });
+  });
+  Object.keys(targets).forEach(function (n) { if (!here[n]) { $("targets").removeChild(targets[n]); delete targets[n]; } });
+  box.hidden = !Object.keys(here).length;
+}
+/* The grid rests a moment, a little longer than the server asks, and a refusal is not worth a word. */
+function lob(n) {
+  if (Date.now() < packing) return;
+  packing = Date.now() + 900;
+  var grid = $("targets");
+  grid.className = "packing";
+  setTimeout(function () { grid.className = ""; }, 900);
+  call("/api/throw", { pid: pid, n: n }).catch(function () {});
+}
+/* Snowballs that hit me show 1.3 s after the throw, when they land on the TV. open: a waiting screen; anywhere else they are dropped.
+   One small splat for a moment, then a rest, however many are throwing: everyone who hit me meanwhile is named together in the next. */
+var landed = {}, by = [], wiping = 0, rested = 0;
+function and(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
+function wipe() { $("splat").textContent = ""; }
+function hits(open) {
+  (s.throws || []).forEach(function (t) {
+    if (!s.me || t.to !== s.me.n || landed[t.id] || serverNow() < t.at + 1.3) return;
+    landed[t.id] = true;
+    var from = (s.crowd || []).filter(function (p) { return p.n === t.from; })[0];
+    if (from && by.indexOf(from.name) < 0) by.push(from.name);
+  });
+  if (!open) { by = []; wipe(); }
+  if (!by.length || Date.now() < rested) return;
+  var img = el("img"); img.alt = ""; img.src = "/static/art/splat.png"; img.style.left = 5 + Math.random() * 45 + "%";
+  fill($("splat"), [img, el("p", and(by.length > 3 ? by.slice(0, 2).concat((by.length - 2) + " more") : by) + " got you!")]);
+  by = []; rested = Date.now() + 5200;
+  clearTimeout(wiping); wiping = setTimeout(wipe, 1200);
+}
+
+function lobby() {
+  var first = s.game === "lobby";
+  var rules = first ? scoring() : el("div.card.rules", [el("h2", "How to win")].concat(RULES[s.game].map(function (r) { return el("p", r); })));
+  if (first) rules.insertBefore(el("p", LENGTH), rules.children[1]);
+  var again = el("button.again", "New title"), swap = el("button.again", "Change my bear");
+  swap.onclick = function () { picking = true; draw(); };
+  again.onclick = function () {
+    again.disabled = true;
+    call("/api/title", { pid: pid }).then(refresh, function () { again.disabled = false; });
+  };
+  var fix = el("button.again", "Fix my name");
+  fix.onclick = function () { fixing = true; draw(); };
+  var dream = s.gold_up && s.me.bear ? el("div.dream", [bear(golden(s.me.bear), "", true), el("p", GOLDEN)]) : null;
+  fill(app, [house([goldWon(), el("div.window", [first ? bear(s.me.bear, "hero-bear", true) : null, first ? el("p.name.sc", s.me.name) : null, el("p.title", s.me.title), el("h1", first ? "You're in!" : GAMES[s.game]), el("p", first ? "Waiting for the hosts to start the next game." : "Starts when the hosts say go. " + (s.game === "math" ? "The problems" : "Your answer buttons") + " will show up right here.")]), el("div.pair", [swap, again, fix])].concat(first ? [dream, snowballs(), rules] : [rules, dream, snowballs()]))]);  // before a game its own rules come first
+}
+
+/* Choosing a bear. A tap claims it on the server at once, so it turns gray on every other phone; another tap swaps it.
+   want: the latest tap the server hasn't answered yet. The grid is built once and only repainted, so nothing moves under a finger. */
+var groups = null, want = "", claiming = "", snag = "", tiles = {};
+function pick() {
+  var grid = el("div.heads"), bar = el("div");
+  bar.id = "mybear"; tiles = {}; snag = ""; delete partKeys.mybear;
+  fill(app, [el("div.window", [el("h1", "Pick your bear"), el("p", "One each. Gray ones are taken.")]), grid, bar]);
+  if (!groups) {
+    grid.appendChild(el("p.soft", "Waking up the bears"));
+    call("/api/bears").then(function (g) { groups = g; if (was === "pick") pick(); }, function () { setTimeout(function () { if (was === "pick") pick(); }, 1500); });
+    return heads();
+  }
+  groups.forEach(function (g) {
+    grid.appendChild(el("h2", g[0]));
+    grid.appendChild(el("div.shelf", g[1].map(function (h) {
+      var tag = el("small"), b = el("button.head", [bear(h[0]), tag]);
+      b.onclick = function () { want = h[0]; snag = ""; claim(); heads(); };
+      tiles[h[0]] = { b: b, tag: tag, name: h[1] };
+      return b;
+    })));
+  });
+  heads();
+}
+function claim() {
+  if (claiming || !want) return;
+  claiming = want;
+  call("/api/bear", { pid: pid, bear: claiming }).then(function () { if (s.me) s.me.bear = s.golden ? golden(claiming) : claiming; }, function (e) {
+    if (want === claiming) snag = e.status ? e.message : "No connection. Try again.";
+  }).then(function () {
+    if (want === claiming) want = "";
+    claiming = "";
+    refresh(true); draw(); claim();
+  });
+}
+function heads() {
+  var mine = want || plain(s.me.bear), taken = s.taken || {};
+  Object.keys(tiles).forEach(function (id) {
+    var t = tiles[id], who = taken[id], me = id === mine && !who, state = who ? "taken " + who : me ? "me" : "";
+    if (t.state === state) return;
+    t.state = state;
+    t.b.className = "head" + (who ? " taken" : me ? " me" : "");
+    t.b.disabled = !!who; t.tag.textContent = who || "";
+    t.b.setAttribute("aria-pressed", me);
+    t.b.setAttribute("aria-label", t.name + (who ? ", taken by " + who : ""));
+  });
+  part("mybear", [mine, !!want, snag, !!tiles[mine], s.golden], function () {
+    var go = el("button.go", "That's me"), say = snag ? el("p.msg", snag) : null;
+    if (say) say.setAttribute("role", "alert");
+    go.disabled = !mine || !!want;
+    go.onclick = function () { picking = false; window.scrollTo(0, 0); draw(); };
+    return [say, el("div.chosen", [bear(s.golden ? golden(mine) : mine), el("strong", mine && tiles[mine] ? tiles[mine].name : "Tap one"), go])];
+  });
+}
+
+/* The party's name, huge, with the arches along the bottom. Short, so the box and button clear the keyboard. */
+function hero() {
+  var w = PARTY.split(" "), last = w.pop(), the = /^(the|a|our)$/i.test(w[0]) ? w.shift() : "";
+  return el("div.hero", [el("h1", [the && el("span.the", the + " "), w.length ? el("span.town", w.join(" ") + " ") : null, el("span.cash", last)]),
+    el("div.arches", [el("i.arch"), el("i.arch"), el("i.arch"), el("i.arch")])]);
+}
+
+/* The box and button stay above the keyboard. */
+function join(problem) {
+  var i = el("input"), b = el("button.go", fixing ? "Save" : "Join the party"), err = el("p.err", problem), f = el("form", []);
+  i.maxLength = 20; i.placeholder = "Your name"; i.setAttribute("aria-label", "Your name"); i.autocomplete = "off"; i.setAttribute("autocorrect", "off"); i.spellcheck = false; i.value = store("party-name") || "";
+  err.setAttribute("role", "alert");
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var name = i.value.trim();
+    if (!name) { err.textContent = "Type a name first"; return; }
+    store("party-name", name); i.blur(); window.scrollTo(0, 0); b.disabled = true; enter(name);
+  };
+  fill(f, [el("label.window", [el("span", "Your name"), i]), err, el("div.entry", b), fixing ? back("Never mind", function () { fixing = false; draw(); }) : null].filter(Boolean));
+  fill(app, [hero(), house([f]), el("p.team", TEAM)]);
+}
+function enter(name, me) {
+  joinKey = joinKey || Math.random().toString(36).slice(2) + Date.now().toString(36);
+  call("/api/join", { name: name, key: joinKey, was: pid, me: !!me }).then(function (r) {
+    if (r.ask) { mine(r, function () { enter(name, true); }); return; }
+    joinKey = ""; fixing = false; drawn = ""; pid = r.pid; store("party-pid", pid); stayAwake(); refresh();
+  }, function (x) { if (was === "join") join(x.status ? x.message : "No connection. Try again."); });  // a question may have opened meanwhile
+}
+/* These appear where the last button was. They wait a moment, so the second half of a double tap doesn't choose. */
+function settle(buttons, ms) {
+  buttons.forEach(function (b) { b.disabled = true; b.style.opacity = 1; });
+  setTimeout(function () { buttons.forEach(function (b) { b.disabled = false; b.style.opacity = ""; }); }, ms || 600);
+}
+function back(label, go) { var b = el("button.again", label); b.type = "button"; b.onclick = go; return b; }
+/* This phone has no seat, and the name is taken by someone whose phone is quiet: the same guest on another phone, or a second Emma. */
+function mine(r, yes) {
+  var y = el("button.age", "Yes, that's me"), n = el("button.age", "No, I'm someone else");
+  y.onclick = function () { y.disabled = n.disabled = true; yes(); };
+  n.onclick = function () { join("Add your last initial, so we can tell you apart."); };
+  settle([y, n]);
+  fill(app, [hero(), house([el("div.window", [bear(r.bear, "mid-bear", true), el("p.name.sc", r.ask), el("p.title", r.title), el("p", "joined earlier, on another phone."), el("h2", "Is that you?")]), y, n])]);
+}
+
+function choiceList(cls, tap) {
+  return el("div.choices" + (s.question.choices.length > 4 ? ".six" : ""), s.question.choices.map(function (c, i) {
+    var b = el("button.choice.a" + i + cls(i), [el("b.L.arch", LETTERS[i]), el("span", c)]);
+    if (tap) b.onclick = function () { tap(i); }; else b.disabled = true;
+    return b;
+  }));
+}
+
+/* The server has this guest's answer. */
+function saved() { return s.mine !== null && s.mine !== undefined; }
+
+function ask(over) {
+  if (picked) return fill(app, [house([el("div.window", el("h2", saved() ? "Locked in" : "Sending your answer")), choiceList(function (i) { return i === picked.c ? (saved() ? ".mine.in" : ".mine") : ".dim"; }), el("p.soft", saved() ? "Waiting for everyone else…" : "Keep this page open.")])]);
+  if (over) return fill(app, [house([el("div.window", el("h1", "Time's up!")), choiceList(function () { return ".dim"; })])]);
+  fill(app, [house([el("div.window.q", el("h2" + (s.question.text.length > 70 ? ".long" : ""), s.question.text)), choiceList(function () { return ""; }, function (i) {
+    if (picked) return;
+    picked = { at: s.opens_at, c: i }; tried = s.opens_at;
+    send({ pid: pid, game: s.game, q: s.q, choice: i, t: serverNow() - s.opens_at }, s.opens_at);
+    draw();
+  })])]);
+}
+/* Keeps trying through a Wi-Fi drop until the server takes the answer or says it is too late. */
+function send(body, at) {
+  call("/api/answer", body).then(refresh, function (e) {
+    if (e.status) { if (picked && picked.at === at) picked = null; refresh(); }
+    else if (picked && picked.at === at) setTimeout(function () { send(body, at); }, 1000);
+  });
+}
+
+/* Only the guest's own pick: nothing about the answer is on the page yet. */
+function lookUp(question) {
+  var pick = question && s.mine !== null && s.mine !== undefined ? el("div.choices", choiceList(function (i) { return i === s.mine ? ".mine.pick" : ""; }).children[s.mine]) : null;
+  fill(app, [house([el("div.window", [el("h1", "Look up!"), el("p", question ? "The answer is on the big screen." : "The winners are on the big screen.")]), pick])]);
+}
+
+function revealed() {
+  var a = s.question.answer, none = s.mine === null, ok = s.mine === a, won = ok && !s.void, practice = s.game === "warmup";
+  fill(app, [house([
+    el(won ? "div.window.glow" : "div.window.quiet", [bear(s.me.bear, won ? "cheer" : ok || none || s.void ? "mid-bear" : "mid-bear.wipeout", true), el(won ? "h1.shout" : "h1", s.void ? "Not counted" : none ? (tried === s.opens_at ? "Your answer didn't get through" : "No answer") : ok ? "Correct!" : "Not this time"), won && !practice ? el("p.big.num", "+" + money(s.earned)) : null]),
+    won ? null : el("p.soft", "The answer was"),
+    choiceList(function (i) { return i === a ? ".right" : i === s.mine ? "" : ".dim"; }),
+    el("p.card.place.num", practice ? "That was just practice." : !placed(s.standing.place) ? money(s.standing.score) + " this round" : ["This round: " + money(s.standing.score) + ", ", el("b", nth(s.standing.place)), " place"])])]);
+}
+
+/* ---- math: the phone keeps its own copy of the sheet and re-sends it until the server has all of it */
+function loadSheet() {
+  if (!sheet || sheet.at !== s.opens_at) {
+    var old = null; try { old = JSON.parse(store("party-sheet")); } catch (e) {}
+    sheet = old && old.at === s.opens_at && old.pid === pid ? old : { at: s.opens_at, pid: pid, v: [], t: 0 };
+    typed = "";
+  }
+  if (s.mine.length > sheet.v.length) { sheet.v = s.mine.slice(); typed = ""; }  // answered on another screen: these digits were for that problem
+}
+function sendSheet() { return call("/api/math", { pid: pid, answers: sheet.v, t: sheet.t }).catch(function () {}); }
+setInterval(function () { if (s && s.me && s.game === "math" && s.phase === "open" && sheet && sheet.at === s.opens_at && s.mine.length < sheet.v.length) sendSheet(); }, 2000);
+function press(k) {
+  if (!s || s.game !== "math" || s.phase !== "open" || timeLeft(s) <= 0 || !$("typed")) return;
+  if (k === "back") typed = typed.slice(0, -1);
+  else if (k === "go") {
+    if (!typed) return;
+    sheet.v.push(Number(typed)); sheet.t = serverNow() - s.opens_at; typed = "";
+    store("party-sheet", JSON.stringify(sheet)); sendSheet(); draw(); return;
+  } else if (typed.length < 3) typed += k;
+  $("typed").textContent = typed;
+}
+document.addEventListener("keydown", function (e) {
+  if (e.target.tagName === "INPUT") return;
+  if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("back"); else if (e.key === "Enter") { e.preventDefault(); press("go"); }
+});
+/* The race's own clock: what is left for everyone, however late they came in. */
+function tick() {
+  var c = $("clock"); if (!c) return;
+  var left = Math.max(0, Math.ceil(Math.min(timeLeft(s), s.limit)));
+  c.textContent = (left < 60 ? left + " s" : Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + left % 60) + " left";
+}
+function keypad(keys, tap) {
+  return el("div.pad", keys.map(function (k) {
+    var b = el(k === "go" ? "button.go" : "button", k === "back" ? "⌫" : k === "go" ? "Next" : k);
+    if (k === "back") b.setAttribute("aria-label", "Delete");
+    // the moment a finger lands, so fast typing loses nothing; onclick is for keyboards and screen readers.
+    // Not Back: it swaps the pad for the bid buttons, and the lifting finger would press whichever landed under it.
+    var late = k === "Back";
+    if (!late) b.onpointerdown = function (e) { if (!e.button) tap(k); };
+    b.onclick = function (e) { if (late || !window.PointerEvent || !e.detail) tap(k); b.blur(); };
+    return b;
+  }));
+}
+/* Answers typed on this phone that the server doesn't have yet. */
+function unsent() { return s.mine.length < sheet.v.length; }
+function math(over) {
+  var i = sheet.v.length;
+  if ((over || i >= s.total) && unsent()) return result("Sending your answers", i + " of " + s.total + " done", "Keep this page open.");
+  if (over && i < s.total) return result("Time's up!", i + " of " + s.total + " done", "Money goes up in a moment.");
+  if (i >= s.total) {
+    var racing = el("strong.num"); racing.id = "clock";
+    result("Finished!", secs(sheet.t), ["Money goes up when everyone is done. The race has ", racing, "."]);
+    return tick();
+  }
+  var p = s.problems[i], t = el("div.typed.num", typed), c = el("span.num"), pad = keypad(["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "go"], press);
+  t.id = "typed"; c.id = "clock";
+  fill(app, [el("div.window", [el("p", [(i + 1) + " of " + s.total + " · ", c]), el("div.problem.num" + (p.text.length > 9 ? ".long" : ""), p.text), t]), pad]);
+  tick();
+}
+
+/* ---- the auction. offer: a bid on its way. typing: the number pad is up, with amt typed on it. */
+var offer = null, typing = false, amt = "", note = "", noteUntil = 0, noted = null, mark = "", calm = 0, led = 0, outUntil = 0;
+function winning() { return !!s.auction.high && s.auction.high.n === s.me.n; }
+function lost() { return Date.now() < noteUntil ? note : ""; }
+/* The prize and its price. A refusal is cleared when this changes after it. */
+function price() { var a = s.auction; return a ? a.prize + "|" + (a.high ? a.high.amount : 0) : ""; }
+/* What changed in the bidding since the last look. */
+function news() {
+  var a = s.auction, now = price();
+  if (!bidding()) { mark = ""; led = 0; outUntil = 0; typing = false; amt = ""; return; }
+  if (now !== mark) {
+    if (mark.split("|")[0] !== String(a.prize)) { amt = ""; typing = false; }
+    mark = now; calm = Math.max(calm, Date.now() + 500);  // a tap meant for the old price can't land on the new one
+    if (led === a.prize && !winning()) outUntil = Date.now() + 3000;
+  }
+  if (winning()) { led = a.prize; outUntil = 0; typing = false; amt = ""; if (note === UNSURE) noteUntil = 0; }  // it did go through
+}
+var UNSURE = "Your bid may not have gone through. Check the high bid.", unsureOf = 0;  // and the prize it was for
+/* The same bid goes again while the server hasn't answered, and counts once. 5 s after the tap, or once the page has been hidden (a sleeping phone may stop its stopwatch), it stops for good, so it can't land in a later round. */
+function bid(prize, amount) {
+  if (offer) return;
+  offer = { pid: pid, prize: prize, amount: amount }; noteUntil = 0; draw(); deliver(offer, performance.now() + 5000, Date.now());
+}
+function deliver(body, until, tapped) {
+  function failed(e) {
+    var wait = e.message === "offline" ? 0 : 700;  // "offline" is call() giving up: it has already waited
+    if (!e.status && woke < tapped && performance.now() + wait + 200 < until) return setTimeout(function () { deliver(body, until, tapped); }, wait);
+    offer = null; note = e.status ? e.message : UNSURE; unsureOf = body.prize; noteUntil = Date.now() + (e.status ? 4000 : 8000);
+    noted = null; refresh(true); draw();
+  }
+  if (woke >= tapped) return failed({});  // hidden while this resend was waiting
+  call("/api/bid", body, Math.min(2500, until - performance.now())).then(function () { offer = null; typing = false; amt = ""; refresh(true); }, failed);
+}
+function prizeList() {
+  return s.won.length ? el("div.card.rules", [el("h2", "Your prizes")].concat(s.won.map(function (w) { return el("p", [el("strong", "Prize " + w.prize), " for " + money(w.amount)]); }), [el("p", "Come and get " + (s.won.length > 1 ? "them." : "it."))])) : null;
+}
+function auction() {
+  var a = s.auction, sale = a.sales.filter(function (x) { return x.prize === a.prize; })[0];
+  var alarm = lost() ? el("p.msg", lost()) : null;
+  if (alarm) alarm.setAttribute("role", "alert");
+  if (a.phase === "open") {
+    app.className += winning() && !stale() ? " winning" : typing ? " typing" : "";
+    var hi = el("div"), band = el("div.have"), foot = el("div");
+    hi.id = "hi"; band.id = "bank"; foot.id = "foot"; partKeys = { have: partKeys.have };
+    fill(app, [hi, band, foot]);
+    return bids();
+  }
+  if (a.phase === "sold" && sale && sale.n === s.me.n)
+    return fill(app, [el("div.window.wonit", [el("div.trophy", [bear(s.me.bear, "mid-bear", true), el("h1", "You won"), el("p.big", "Prize " + a.prize), el("p.big.num", money(sale.amount))]), el("p", "Come and get it.")])]);
+  if (a.phase === "rules")
+    return fill(app, [house([el("div.window", [el("h1", a.prizes + (a.prizes === 1 ? " prize tonight" : " prizes tonight"))]), el("div.card.rules", auctionRules(a.prizes).map(function (r) { return el("p", r); }))])]);
+  var words = a.phase === "sold" && sale ? [el("h1", "Sold"), bear(sale.bear, "mid-bear", true), el("p.name.sc", sale.name), el("p", "Prize " + a.prize + " for " + money(sale.amount))]
+    : a.phase === "passed" ? [el("h1", "No bids"), el("p", "Prize " + a.prize + " can come back later.")]
+    : a.phase === "between" && a.next ? [el("h1", "Prize " + a.next + " is next"), el("p", "Look at it in the room. Your bid buttons will show up right here.")]
+    : a.phase === "between" ? [el("h1", "All prizes shown"), el("p", "Waiting for the hosts.")]
+    : [el("h1", GAMES.auction), el("p", "Waiting for the hosts.")];
+  fill(app, [house([alarm, el("div.window", words), prizeList()])]);
+}
+/* The three parts of the bidding screen. Each is rebuilt only when its own words change, so a button isn't swapped under a finger. */
+function bids() {
+  var a = s.auction, old = stale(), win = winning() && !old, out = Date.now() < outUntil && !old, top = a.high ? a.high.amount : 0;
+  var msg = offer ? "Sending " + money(offer.amount) + ". Keep this page open." : lost();
+  part("hi", [win, typing, out, msg, a.high], function () {
+    $("hi").className = win ? "win" : out ? "out" : "";
+    var say = msg ? el("p.msg", msg) : null, who = a.high ? a.high.name : "";
+    if (say) say.setAttribute("role", "alert");
+    if (win) return [el("h1", "You're winning"), el("p.amt.num", money(top)), el("p", "Your buttons come back if someone outbids you."), say];
+    if (typing) return [el("p.line", old ? "Reconnecting" : (out ? "Outbid! " : "") + (a.high ? "High bid " + money(top) + ", " + who : "No bids yet")), say];
+    if (old) return [el("p.lab", "Reconnecting"), el("p", "The price may have changed."), say];
+    return [el("p.lab", out ? "Outbid!" : "High bid"), el("p.amt.num" + (a.high ? "" : ".none"), a.high ? money(top) : "None yet"), a.high ? el("p.bidder" + (who.length > 10 ? ".long" : ""), [bear(a.high.bear), out ? who + " has it" : who]) : el("p.bidder.long", "First bid: " + money(a.lowest) + " or more"), say];
+  });
+  part("bank", s.bank, have);
+  part("foot", [win, typing, mark, s.bank, !!offer], function () {
+    if (win) return [];
+    if (a.lowest > s.bank && !old) return [el("div.broke", [el("strong", "You can't bid"), el("p", ["The next bid is ", el("b", money(a.lowest))]), el("p", ["You have ", el("b", money(s.bank))]), s.bank >= 10 ? el("p.small", "You're back in on the next prize.") : null])];
+    var live = [], kids;
+    function button(cls, body, can, tap) {
+      var b = el("button" + cls, body);
+      if (!can || old) b.className += " off";
+      b.disabled = !can || !!offer || old;
+      // A tap counts only on the very button the finger landed on: a new price builds new buttons under it. Keys and screen readers (detail 0) always count.
+      b.onpointerdown = function () { b.held = !b.disabled; };
+      b.onclick = function (e) { var ok = b.held || !e.detail || !window.PointerEvent; b.held = false; if (ok) tap(); };
+      if (!b.disabled) live.push(b);
+      return b;
+    }
+    if (typing) {
+      var box = el("div.box.num"), go = button(".go.bid", "", true, function () { bid(a.prize, Number(amt)); }), show = function () {
+        var n = Number(amt), why = old ? "Reconnecting" : !amt ? "Type an amount" : n < a.lowest ? (a.high ? "Too low, it's at " + money(top) : "Too low, " + money(a.lowest) + " or more") : n > s.bank ? "You have " + money(s.bank) : "";
+        box.textContent = amt ? money(n) : "$"; go.textContent = why || "Bid " + money(n);
+        go.className = why ? "go bid why" : "go bid"; go.disabled = !!why || !!offer || Date.now() < calm;
+      };
+      kids = [box, keypad(["1", "2", "3", "4", "5", "6", "7", "8", "9", "Back", "0", "back"], function (k) {
+        if (k === "Back") { typing = false; calm = Date.now() + 600; draw(); return; }  // the bid buttons appear under this finger
+        amt = k === "back" ? amt.slice(0, -1) : (amt + k).replace(/^0/, "").slice(0, 5);
+        show();
+      }), go, el("p.fine", "No take backs. " + money(a.lowest) + " or more.")];
+      show();
+      if (Date.now() < calm) setTimeout(show, calm - Date.now() + 20);
+    } else {
+      var raise = function (full, cls) {
+        var can = full <= s.bank, small = cls ? null : can ? "+" + money(full - top) : "Need " + money(full - s.bank) + " more";
+        return button(cls, [el("span", (cls ? "Bid " : "") + money(full)), small ? el("small", small) : null], can, function () { bid(a.prize, full); });
+      };
+      kids = [raise(a.lowest, ".go.bid"), el("div.raise", a.jumps.map(function (j) { return raise(j, ""); })),
+        button(".other", "Other amount", true, function () { typing = true; draw(); }), el("p.fine", "No take backs. One tap bids.")];
+      if (Date.now() < calm) settle(live, calm - Date.now());
+    }
+    return kids;
+  });
+}
+
+function result(title, big, note) {
+  fill(app, [house([el("div.window", [el("h1", title), el("p.big.num", big)]), el("div.card.rules", [el("p", note)])])]);
+}
+
+/* "2nd place" with the 2 huge. */
+function placeLine(p) { return el("p.big.rank.num", [el("b", p), el("small", nth(p).slice(String(p).length)), " place"]); }
+
+/* The most won in the games, on the last screen. */
+function crowned() { return !!s.champion && s.champion.who.some(function (p) { return p.n === s.me.n; }); }
+function champion() {
+  var c = s.champion;
+  if (!c) return null;
+  var names = c.who.map(function (p) { return p.name; });
+  if (!crowned()) return el("p.champline", and(names) + (names.length > 1 ? " are Champions" : " is Champion") + " of the night.");
+  var crown = el("img.crown"); crown.alt = ""; crown.src = "/static/art/crown.png";
+  return el("div.champion", [crown, bear(s.me.bear, "", true), el("h1", "Champion of the night"), el("p", "You won the most in the games: " + money(c.won) + "."),
+    names.length > 1 ? el("p", "You share the crown.") : null]);
+}
+
+/* Only the top ten hear their place. */
+function placed(p) { return p <= 10; }
+
+function finish() {
+  var math = s.game === "math", end = s.game === "final";
+  if (math) loadSheet();  // a phone reloaded since the race still knows what was typed on it
+  var lost = math && s.race && sheet.v.length > s.race.done && el("p", "Only " + s.race.done + " of your " + sheet.v.length + " answers got through. Tell the host.");
+  // once prizes have been bid on, leftover money is worth nothing: no places, only what this player won
+  if (end && !!s.auction && s.auction.sales.length + s.auction.again.length > 0)
+    return fill(app, [house([champion(), el("div.window", [el("h1", s.won.length ? "That's a wrap" : "No prizes this time"), el("p", "Thanks for playing."), crowned() ? null : bear(s.me.bear, "hero-bear", true)]), prizeList(), el("p.soft", "Left over: " + money(s.bank))])]);
+  if (end && crowned()) return fill(app, [house([champion(), el("p.soft", "You have " + money(s.standing.score) + " left.")])]);
+  var first = math ? !!s.race && s.race.place === 1 && s.race.right > 0 : s.standing.place === 1 && s.standing.score > 0;
+  var lines = s.game === "warmup" ? [el("p", "That was just practice.")] : !math ? (placed(s.standing.place) ? [placeLine(s.standing.place), el("p.pts.num", [el("b", money(s.standing.score)), end ? " left" : " this round"])] : [el("p.big.num", money(s.standing.score))]) :
+    s.race ? [el("p.big", s.race.right + " of " + s.total + " right"), el("p.num", "in " + secs(s.race.t) + (placed(s.race.place) ? ", " + nth(s.race.place) + " place" : "")), lost || null] : [el("p", sheet && sheet.at === s.opens_at && sheet.v.length ? "Your answers didn't get through. Tell the host." : "You sat this one out.")];
+  var gold = !end && s.gold_round && goldWon(lines);
+  fill(app, [house([end ? champion() : gold, gold && s.me.bear ? null : el("div.window.glow" + (first ? ".first" : "") + (math && s.me.bear ? ".raced" : ""), [el("h1", end ? "Results" : GAMES[s.game])].concat(lines, first ? [el("p.won.sc", "You won!")] : [], [bear(s.me.bear, math ? "corner" : "corner.up", true)]))].concat(
+    end ? [] : [el("div.window.next", [el("i.arch"), el("i.arch"), el("i.arch"), el("h2", s.next_game === "auction" ? "The auction is next" : "Waiting for the next game")]), snowballs(), scoring()]))]);
+}
+
+/* A phone that has the host code gets the hosts' main button too (common.js drives it). */
+var hosting = false;
+function act(body) { return sent(body); }
+confirmSell = true;
+if (store(KEYNAME)) poll(function () { return "/api/host"; }, 1000, function (n) {
+  hosting = !n.error;
+  if (hosting) moved(n);
+  document.querySelector(".dock").hidden = !hosting || /^(join|pick)$/.test(document.body.className);
+});
+</script>
+</body>
+</html>

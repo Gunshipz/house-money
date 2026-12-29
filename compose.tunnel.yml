@@ -1,0 +1,10 @@
+# A public https address through a Cloudflare tunnel: docs/HOSTING.md
+#   docker compose -f docker-compose.yml -f compose.tunnel.yml up -d
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Put your tunnel token in .env as TUNNEL_TOKEN}
+    depends_on: [web]

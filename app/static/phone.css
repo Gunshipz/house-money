@@ -1,0 +1,476 @@
+/* The guest's phone, "Prime time": full-width flat blocks. Written for phones back to iOS 13.
+   --h is window.innerHeight, set by the page. */
+:root { --gold: #ffd045; --water: #86f0ed; }  /* light enough that Android forced dark turns them over together with the ink on them */
+.phone { min-height: 100vh; min-height: var(--h); max-width: 520px; margin: 0 auto; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.phone > section { flex: 1 0 auto; display: flex; flex-direction: column; text-align: center; }
+.phone > section > *, .front > * { flex-shrink: 0; }
+#app { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+#app input { -webkit-user-select: text; user-select: text; }
+.phone h1 { font-size: 46px; overflow-wrap: break-word; }
+.phone h2 { font-size: 32px; }
+
+/* name and balance, or question number and the seconds, on ink */
+.top { display: flex; align-items: center; background: var(--ink); color: var(--snow); min-height: 58px; padding: 6px 16px 0; }
+body.join .top { display: none; }
+.top .id { flex: 1 1 0%; }  /* never narrower than the money */
+#who, #have { display: block; }
+#who { width: 0; min-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; font-size: 16px; line-height: 18px; }
+#have { color: var(--gold); font: 900 24px/26px Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
+#where { flex: 0 1 auto; display: flex; min-width: 0; white-space: nowrap; font: 900 30px/52px Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
+#have i, .have i { font-style: normal; }
+body.ask #have i { display: none; }
+/* with large text on a small phone the question number gives way, never the money */
+body.ask .top .id { flex: 1 0 auto; }
+#where:not(:empty) { margin-left: 10px; }
+#where b { text-transform: none; display: inline-block; vertical-align: top; min-width: 72px; min-height: 52px; line-height: 60px; padding: 0 2px; text-align: center; font-size: 32px; font-weight: 900; background: var(--gold); color: var(--ink); }
+body.bidding .top .id { display: none; }
+body.bidding #where { flex: 1; display: flex; justify-content: space-between; margin: 0; }
+#where i { font-style: normal; }
+#where i.n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
+#where b { flex: none; }
+#where i.dot { font-size: 0; line-height: 0; }
+#bar { height: 10px; background: var(--ice); overflow: hidden; visibility: hidden; }
+#bar i { display: block; height: 100%; background: var(--water); transform-origin: 0 0; transition: transform .1s linear; }
+body:not(.ask) #bar { display: none; }
+
+/* join: the party's name on turquoise, then the form, all near the top */
+.hero { background: var(--water); color: var(--ink); text-align: left; padding-top: 12px; }
+.phone .hero h1 { padding: 0 18px; font-size: 26px; line-height: .92; }
+.hero h1 span { display: block; }
+.hero .town { font-size: 54px; }
+.hero .cash { font-size: 64px; color: var(--lake); }
+.arches { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; height: 22px; margin-top: 4px; }
+.arches i { display: block; height: 22px; background: var(--snow); }
+.arches i:nth-child(1) { background: var(--gold); height: 12px; }
+.arches i:nth-child(2) { background: var(--lake); height: 17px; }
+.arches i:nth-child(4) { background: var(--gold); height: 15px; }
+.join form { padding: 8px 18px 0; text-align: left; }
+.join label { display: block; font-size: 20px; font-weight: 800; }
+.join label.window { padding: 0; background: none; color: var(--ink); }
+.join input { display: block; width: 100%; height: 58px; margin-top: 4px; padding: 0 14px; font-size: 26px; font-weight: 800; background: var(--snow); border: 3px solid var(--ink); border-radius: 0; -webkit-appearance: none; }
+.join input::placeholder { color: var(--soft); opacity: 1; }
+.join .err { min-height: 0; margin-top: 4px; overflow-wrap: anywhere; word-break: break-word; }
+.entry { margin-top: 6px; }
+.entry button.go { display: block; min-height: 64px; padding: 0 6px; background: var(--lake); border-color: var(--lake); color: var(--snow); }
+.team { padding: 14px 18px 0; text-align: left; font-size: 18px; }
+.hosts { display: none; align-self: flex-start; margin: 8px 18px; padding: 10px 0; min-height: 44px; font-size: 17px; font-weight: 800; color: var(--ink); text-decoration: underline; }
+body.join .hosts, body.lobby .hosts { display: block; }
+
+/* age, is that you, lobby */
+.window { display: block; padding: 14px 16px; }
+.name { font-size: 46px; line-height: 1; font-family: Big, Impact, "Arial Narrow", sans-serif; font-weight: 900; overflow-wrap: anywhere; word-break: break-word; }
+.title { font-size: 21px; font-weight: 800; line-height: 1.15; margin: 4px 0; }
+.age { display: block; width: calc(100% - 36px); min-height: 64px; margin: 10px 18px 0; font-size: 24px; }
+.again { display: block; width: calc(100% - 36px); min-height: 48px; margin: 8px 18px 0; padding: 4px 8px; font-size: 18px; }
+.join form .again, .join form .err { margin-left: 0; margin-right: 0; width: 100%; }
+.lobby .window { background: var(--water); color: var(--ink); }
+.lobby .name { font-size: 62px; }
+.lobby .window h1 { margin-top: 10px; padding-top: 10px; border-top: 3px solid var(--ink); }
+.pair { display: flex; flex-wrap: wrap; padding: 0 8px; }
+.pair .again { flex: 1 1 4.8em; width: auto; margin: 10px 4px 0; padding: 4px; line-height: 1.15; }  /* with large text they take two rows */
+
+/* how to win */
+.rules { border: 0; background: none; text-align: left; padding: 14px 18px; font-size: 18px; }
+.rules h2 { margin-bottom: 4px; }
+.rules p { padding: 7px 0; border-top: 2px solid var(--ink); }
+.rules h2 + p { border-top: 0; }
+.rules strong { font-weight: 900; }
+
+/* get ready */
+.phone > section.count, .count .house, .count .front, .count .window { display: flex; flex-direction: column; flex: 1 0 auto; }
+.count .window { justify-content: space-between; align-items: center; padding: 18px 16px 0; background: var(--water); color: var(--ink); }
+.secs { width: 82%; max-width: 340px; margin: 12px 0; padding: 40px 0 10px; border-radius: 999px 999px 0 0; background: var(--gold); color: var(--ink); font: 900 210px/1 Big, Impact, "Arial Narrow", sans-serif; }
+.count .window p { align-self: stretch; margin: 0 -16px; padding: 16px; background: var(--ink); color: var(--gold); font: 900 44px/1 Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
+
+/* the question and its answers, which fill the rest of the screen */
+.phone > section.ask, .ask .house, .ask .front, .ask .choices { display: flex; flex-direction: column; flex: 1 0 auto; }
+.phone .q { padding: 10px 16px; min-height: 84px; }
+.phone .q h2, .ask .window h1, .ask .window h2 { text-align: left; }
+.phone .q h2 { font: 800 23px/1.2 Fig, Arial, sans-serif; text-transform: none; }
+.phone .q h2.long { font-size: 20px; }
+.ask .front > .soft { padding: 8px; font-size: 18px; }
+.choice { display: flex; align-items: center; text-align: left; width: 100%; margin-top: 6px; padding: 4px 10px 4px 0; border: 0; min-height: 60px; font-size: 23px; line-height: 1.15; font-weight: 800; overflow-wrap: break-word; }
+.ask .choice { flex: 1 0 auto; }
+.choice:disabled { opacity: 1; }
+.choice:active { transform: scale(.98); }
+.choice .L { width: 46px; height: 50px; margin: 0 14px; padding-top: 6px; font-size: 32px; }
+.choice span { min-width: 0; flex: 1; }
+.six .choice { min-height: 56px; font-size: 20px; padding-top: 2px; padding-bottom: 2px; }
+.six .choice .L { height: 44px; width: 40px; font-size: 28px; }
+.choice.dim { background: var(--ice); color: var(--ink); }
+.choice.mine .L { background: var(--gold); color: var(--ink); }
+.choice.a2.mine .L { background: var(--ink); color: var(--snow); }
+.choice.in span::after, .choice.pick span::after, .choice.right span::after { display: block; margin-top: 2px; font-size: 18px; font-weight: 900; }
+.choice.in span::after { content: "\2713  Locked in"; }
+.choice.pick span::after { content: "Your pick"; }
+.choice.right span::after { content: "\2713  Right answer"; }
+
+/* look up, and the reveal */
+.hold .window { background: var(--water); color: var(--ink); padding: 40px 16px; }
+.hold .phone h1, .hold .window h1 { font-size: 72px; }
+.hold .window p { margin-top: 10px; font-size: 24px; }
+.window.glow { background: var(--gold); color: var(--ink); }
+.window.quiet { background: var(--ink); color: var(--snow); }
+.revealed .window { padding: 22px 16px; }
+.revealed .window h1 { font-size: 56px; }
+.big, .problem, .typed { font-family: Big, Impact, "Arial Narrow", sans-serif; font-weight: 900; }
+.big { font-size: 60px; line-height: 1; text-transform: uppercase; }
+.revealed .glow .big { font-size: 100px; font-size: min(100px, 22.5vw); }  /* fits at double text size */
+.revealed .front > .soft { padding-top: 10px; }
+.revealed .choice:not(.right) { display: none; }
+.revealed .choice.right { min-height: 76px; }
+.place { border: 0; background: none; padding: 16px; font-size: 24px; font-weight: 800; }
+.place b { font: 900 44px/1 Big, Impact, "Arial Narrow", sans-serif; }
+
+/* the headline block takes the spare height, so the page is full */
+.phone > section.revealed, .revealed .house, .revealed .front, .phone > section.hold, .hold .house, .hold .front { display: flex; flex-direction: column; flex: 1 0 auto; }
+.revealed .window, .hold .window { display: flex; flex-direction: column; justify-content: center; flex: 1 0 auto; }
+.revealed .place { font-size: 28px; }
+.join .window h2 { margin-top: 10px; }
+.phone > section.final, .final .house, .final .front { display: flex; flex-direction: column; flex: 1 0 auto; }
+.final .window.glow { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+
+/* after a game: the place on gold, then the waiting band */
+.done .window.glow, .final .window.glow { text-align: left; padding: 10px 18px 12px; }
+.done .window.glow h1, .final .window.glow h1 { font: 800 22px/1.2 Fig, Arial, sans-serif; color: var(--ink); text-transform: none; }
+.done .window.glow > p, .final .window.glow > p { font-size: 24px; font-weight: 800; }
+.done .window.glow > p.big, .final .window.glow > p.big { font-size: 52px; font-weight: 900; }
+.done .window.glow > p.rank, .final .window.glow > p.rank { line-height: .95; font-size: 48px; }
+.rank b { font-size: 150px; line-height: .95; }
+.rank small { font-size: 62px; }
+.pts b { font: 900 46px/1 Big, Impact, "Arial Narrow", sans-serif; }
+.done .window.first, .final .window.first { border-top: 14px solid var(--water); }
+.done .window.first > p.won, .final .window.first > p.won { display: inline-block; margin-top: 6px; padding: 8px 14px 4px; background: var(--water); color: var(--ink); font: 900 40px/1 Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
+.window.next { display: flex; align-items: flex-end; justify-content: center; background: var(--water); color: var(--ink); text-align: left; padding: 14px 16px; }
+.window.next i { width: 14px; height: 40px; margin-right: 4px; background: var(--gold); }
+.window.next i:nth-child(2) { height: 28px; }
+.window.next i:nth-child(3) { height: 18px; margin-right: 14px; }
+.phone .window.next h2 { align-self: center; font-size: 32px; }
+.mathover .window { background: var(--gold); padding: 24px 16px; }
+.mathover .window p { font-size: 56px; margin-top: 6px; }
+
+/* math race: large keys, nothing moving behind them */
+.phone > section.math { justify-content: flex-end; }
+.math .window { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 4px 8px 8px; }
+.math .window > p { font-weight: 800; font-size: 22px; }
+.problem { font-size: 72px; line-height: 1.1; }
+.phone .problem.long { font-size: 50px; white-space: nowrap; }
+.typed { width: 180px; margin: 0 auto; font-size: 46px; line-height: 52px; min-height: 57px; background: var(--snow); border-bottom: 5px solid var(--water); }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 6px; padding: 0 8px 8px; }
+.pad button { padding: 0; font: 900 40px/1 Big, Impact, "Arial Narrow", sans-serif; min-height: 56px; min-height: max(56px, min(82px, calc(var(--h) * .098))); }
+.pad button.go { font-size: 32px; }
+.pad button:active { transform: scale(.95); }
+
+@keyframes pop { from { transform: scale(.94); } 60% { transform: scale(1.04); } to { transform: none; } }
+.live .choice.mine .L, .live .choice.right .L, .live .secs, .live .glow .big, .live .rank { animation: pop .35s ease-out; }
+
+/* tall phones: a bigger title, still well above the keyboard */
+@media (min-height: 700px) and (max-width: 699px) {
+  .phone .q { padding: 22px 16px; }
+  .phone .q h2 { font-size: 28px; }
+  .phone .q h2.long { font-size: 25px; }
+  .choice { font-size: 26px; }
+  .six .choice { font-size: 22px; }
+}
+
+/* short screens: the keyboard is up, or a small iPhone with its bars showing */
+@media (max-height: 600px) {
+  .hero { padding-top: 6px; }
+  .phone .hero h1 { font-size: 18px; }
+  .hero .town { font-size: 34px; }
+  .hero .cash { font-size: 44px; }
+  .arches { height: 12px; margin-top: 2px; }
+  .arches i { height: 12px; }
+  .arches i:nth-child(1) { height: 7px; } .arches i:nth-child(2) { height: 10px; } .arches i:nth-child(4) { height: 9px; }
+  .join form { padding-top: 6px; }
+  .join label { font-size: 17px; }
+  .join input { height: 50px; font-size: 22px; }
+  .age { margin-top: 6px; }
+  .entry button.go { min-height: 56px; font-size: 28px; }
+  .window { padding: 8px 12px; }
+  .phone h1 { font-size: 36px; }
+  .lobby .name { font-size: 46px; }
+  .lobby .window h1 { margin-top: 6px; padding-top: 6px; }
+  .top { min-height: 48px; padding-top: 4px; }
+  #where { line-height: 44px; font-size: 26px; }
+  .rules { padding-top: 6px; }
+  .rules p { padding: 4px 0; }
+  #where b { min-height: 44px; line-height: 50px; }
+  .phone .q { min-height: 0; padding: 6px 12px; }
+  .phone .q h2 { font-size: 20px; }
+  .phone .q h2.long { font-size: 18px; }
+  .six .choice { font-size: 18px; }
+  .secs { font-size: 130px; padding-top: 30px; }
+  .revealed .window { padding: 10px; }
+  .revealed .glow .big { font-size: 84px; font-size: min(84px, 22.5vw); }
+  .rank b { font-size: 90px; }
+  .done .window.glow > p.rank, .final .window.glow > p.rank { font-size: 36px; }
+  .rank small { font-size: 42px; }
+  .done .window.first > p.won, .final .window.first > p.won { font-size: 30px; }
+  .phone .window.next h2 { font-size: 26px; }
+  .window.next { padding: 8px 12px; }
+  .math .window { padding: 2px 8px 4px; }
+  .problem { font-size: 46px; }
+  .phone .problem.long { font-size: 40px; }
+  .typed { font-size: 32px; line-height: 38px; min-height: 43px; }
+  .pad button { font-size: 32px; }
+}
+
+/* phone on its side */
+@media (max-height: 460px) and (orientation: landscape) {
+  .phone { max-width: 780px; }
+  .ask .choices { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-content: flex-start; }
+  .ask .choice { flex: none; width: 49.5%; min-height: 58px; font-size: 20px; }
+  .ask .six .choice { min-height: 50px; font-size: 18px; }
+  body.lobby .hosts { display: none; }
+  .hero { padding: 4px 0 0; }
+  .hero h1 span { display: inline; }
+  .phone .hero h1, .hero .town, .hero .cash { font-size: 24px; }
+  .arches { display: none; }
+  .age { min-height: 48px; margin-top: 4px; }
+  .join .window { padding: 2px 12px; }
+  .join .name { font-size: 30px; }
+  .join .window h2 { font-size: 24px; }
+  .rules { padding: 4px 18px; font-size: 16px; }
+  .rules p { padding: 3px 0; }
+  .hosts { margin: 0 18px; }
+  .done .window.glow, .final .window.glow { display: flex; flex-wrap: wrap; align-items: baseline; padding: 4px 18px; }
+  .done .window.glow > *, .final .window.glow > * { margin-right: 18px; }
+  .done .window.glow h1, .final .window.glow h1 { width: 100%; }
+  .rank b { font-size: 70px; }
+  .secs { font-size: 110px; padding-top: 20px; margin: 4px 0; }
+  .count .window p { padding: 6px; font-size: 30px; }
+  .count .window h2 { font-size: 26px; }
+  .revealed .glow .big { font-size: 60px; }
+  .phone > section.math { display: grid; grid-template-columns: 1fr 1fr; align-items: center; align-content: center; }
+  .pad button { min-height: 56px; }
+}
+
+/* tablets: the same, larger */
+@media (min-width: 700px) and (min-height: 700px) {
+  body { font-size: 24px; }
+  .phone { max-width: 660px; }
+  .phone .hero h1 { font-size: 42px; }
+  .hero .town { font-size: 100px; }
+  .hero .cash { font-size: 130px; }
+  .join label { font-size: 24px; }
+  .join input { font-size: 34px; height: 72px; }
+  .entry button.go { min-height: 90px; }
+  .phone .q h2, .phone .q h2.long { font-size: 34px; }
+  .choice, .six .choice { font-size: 30px; min-height: 84px; }
+  .problem { font-size: 96px; }
+  .pad button { font-size: 48px; min-height: 90px; }
+}
+
+/* ---- the auction: high bid, balance, buttons */
+.phone > section.bidding, .phone > section.auction, .auction .house, .auction .front { display: flex; flex-direction: column; flex: 1 0 auto; }
+.auction .window { background: var(--water); color: var(--ink); padding: 24px 16px; }
+.auction .window p { margin-top: 8px; font-size: 22px; font-weight: 800; }
+.auction .window p.name { font-size: 62px; }
+.auction .wonit { display: flex; flex-direction: column; justify-content: center; flex: 1 0 auto; background: var(--lake); color: var(--snow); }
+.trophy { background: var(--gold); color: var(--ink); border-radius: 999px 999px 0 0; padding: 70px 8px 24px; }
+.auction .trophy p.big { font-size: 80px; }
+#hi { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; }
+#hi.win { background: var(--water); color: var(--ink); }
+#hi.out { background: var(--gold); color: var(--ink); }
+#hi p { font-size: 22px; font-weight: 800; }
+#hi .lab, #hi .amt, #hi .bidder { font-family: Big, Impact, "Arial Narrow", sans-serif; font-weight: 900; text-transform: uppercase; line-height: 1; overflow-wrap: anywhere; word-break: break-word; }
+#hi .lab { margin-bottom: 4px; font-size: 30px; }  /* the $ is taller than the digits */
+#hi.out .lab { font-size: 56px; }
+#hi .amt { font-size: 136px; }
+#hi .amt.none { font-size: 60px; }
+#hi .bidder { font-size: 52px; }
+#hi .bidder.long { font-size: 32px; }
+.phone #hi.win h1 { font-size: 68px; }
+#hi .msg, .auction p.msg { margin-top: 6px; padding: 6px 10px; background: var(--ink); color: var(--gold); font-size: 19px; font-weight: 800; }
+.have { padding: 8px; background: var(--ice); font: 900 24px/1.2 Fig, Arial, sans-serif; }
+#foot { position: -webkit-sticky; position: sticky; bottom: 0; background: var(--snow); padding: 10px 12px 8px; }  /* with large text the page is taller than the phone: the buttons stay in reach */
+.typing #foot { position: static; }
+#foot button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 2px; font: 900 32px/1 Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
+#foot button small { font: 800 16px/1.2 Fig, Arial, sans-serif; text-transform: none; }
+#foot button.bid { background: var(--gold); border-color: var(--gold); color: var(--ink); min-height: 132px; font-size: 66px; }
+.raise { display: flex; margin: 8px 0; }
+.raise button + button { margin-left: 8px; }
+#foot .raise button { flex: 1; min-height: 92px; font-size: 42px; }
+#foot .other { min-height: 64px; }
+.fine { margin-top: 6px; font-size: 16px; font-weight: 800; }
+.box { min-height: 80px; border: 3px solid var(--ink); background: #fff; font: 900 60px/76px Big, Impact, "Arial Narrow", sans-serif; }
+#foot .pad { padding: 8px 0; }
+#foot .pad button { min-height: 66px; font-size: 36px; }
+.typing #foot button.bid { min-height: 90px; font-size: 48px; }
+#foot button.bid.why { font-size: 30px; }
+/* an off button still has to be read: it says why */
+#foot button.off, #foot button.bid.why { opacity: 1; background: var(--ice); border-color: var(--ice); color: var(--ink); }
+
+.final .front > .soft { padding: 8px 18px; font-size: 18px; text-align: left; }
+.final .window:not(.glow) { background: var(--water); color: var(--ink); padding: 24px 16px; }
+#foot:empty { padding: 0; }
+
+/* the hosts' main button, on a host's own phone */
+.dock { position: -webkit-sticky; position: sticky; bottom: 0; background: var(--snow); border-top: 2px solid var(--ink); padding: 1px 8px; }
+.dock .err { min-height: 0; text-align: center; font-size: 16px; }
+.dock button { display: block; width: 100%; }
+.phone .dock button.go { min-height: 44px; font-size: 24px; }
+.dock #force { min-height: 44px; margin-top: 4px; font-size: 16px; }
+.dock button:disabled { opacity: 1; background: var(--ice); border-color: var(--ice); color: var(--ink); }
+
+@media (max-height: 700px) {
+  #hi .amt { font-size: 96px; }
+  #hi .amt.none { font-size: 52px; }
+  #hi .bidder { font-size: 38px; }
+  .phone #hi.win h1 { font-size: 52px; }
+  #foot button.bid { min-height: 94px; font-size: 54px; }
+  #foot .raise button { min-height: 76px; font-size: 34px; }
+  #foot .other { min-height: 54px; }
+  #foot .pad button { min-height: 56px; }
+  .box { min-height: 60px; font-size: 44px; line-height: 56px; }
+  .typing #foot button.bid { min-height: 68px; font-size: 40px; }
+}
+@media (max-height: 600px) {
+  #hi { padding: 4px 12px; }
+  #hi .lab { font-size: 18px; }
+  #hi.out .lab { font-size: 30px; }
+  #hi .amt { font-size: 76px; }
+  #hi .amt.none { font-size: 44px; }
+  #hi .bidder, #hi .bidder.long { font-size: 28px; }
+  #hi p { font-size: 18px; }
+  .phone #hi.win h1 { font-size: 40px; }
+  .have { padding: 5px; font-size: 20px; }
+  #foot { padding: 8px 10px 4px; }
+  #foot button.bid { min-height: 94px; font-size: 46px; }
+  .raise { margin: 6px 0; }
+  #foot .raise button { min-height: 64px; font-size: 30px; }
+  #foot .other { min-height: 48px; font-size: 26px; }
+  .fine { margin-top: 4px; }
+  .box { min-height: 40px; font-size: 30px; line-height: 36px; }
+  #foot .pad { padding: 3px 0; grid-gap: 4px; }
+  .typing #hi { padding-top: 0; padding-bottom: 0; }
+  #foot .pad button { min-height: 56px; font-size: 30px; }
+  .typing #foot button.bid { min-height: 54px; font-size: 32px; }
+  #foot button.bid.why { font-size: 24px; }
+  .trophy { padding: 40px 8px 12px; }
+  .auction .trophy p.big { font-size: 52px; }
+}
+@media (max-width: 340px) and (max-height: 600px) {
+  #foot .pad button { min-height: 50px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .phone > section.bidding { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; }
+  #hi { grid-column: 1; grid-row: 1; }
+  .have { grid-column: 1; grid-row: 2; align-self: end; }
+  #foot { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+  .winning #hi, .winning .have { grid-column: 1 / -1; }
+  .phone > section.typing { grid-template-rows: 1fr auto auto auto auto; }
+  .typing #foot { display: contents; }
+  .typing .box, .typing #foot button.bid, .typing .fine { grid-column: 1; margin: 0 8px; width: auto; }
+  .typing .box { grid-row: 3; }
+  .typing #foot button.bid { grid-row: 4; }
+  .typing .fine { grid-row: 5; }
+  .typing #foot .pad { grid-column: 2; grid-row: 1 / 6; align-self: center; padding: 4px 8px; }
+  .trophy { padding: 20px 8px 8px; }
+}
+
+/* ---- the bears: choosing one, then wearing it everywhere */
+#face .bear { width: 46px; height: 46px; margin: -6px 10px 0 -4px; }
+.pick .window { background: var(--water); color: var(--ink); padding: 12px 16px; }
+.pick .window p { font-weight: 800; }
+.heads { flex: 1 0 auto; padding: 0 10px 14px; }
+.phone .heads h2 { margin: 16px 2px 6px; font-size: 26px; text-align: left; }
+.shelf { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 8px; }
+.head { position: relative; min-width: 0; padding: 3px; border-color: transparent; background: #fff; }
+.head .bear { width: 100%; height: auto; }
+.head.me { background: var(--gold); border-color: var(--ink); }
+.head.taken { background: var(--ice); opacity: 1; }
+.head.taken .bear { filter: grayscale(1); opacity: .3; }
+.head small { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 3px; background: var(--ink); color: var(--snow); font-size: 16px; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head small:empty { display: none; }
+#mybear { position: -webkit-sticky; position: sticky; bottom: 0; z-index: 2; background: var(--ink); color: var(--snow); }
+#mybear .msg { padding: 8px 12px; background: var(--gold); color: var(--ink); font-weight: 800; }
+.chosen { display: flex; align-items: center; min-height: 84px; padding: 8px 12px; text-align: left; }
+.chosen .bear { flex: none; width: 68px; height: 68px; margin-right: 10px; }
+.chosen strong { flex: 1; min-width: 0; font-weight: 900; font-size: 19px; line-height: 1.1; }
+.chosen .go { flex: none; width: auto; min-height: 60px; margin-left: 8px; padding: 0 16px; background: var(--gold); border-color: var(--gold); font-size: 28px; }
+.chosen .go:disabled { opacity: 1; background: var(--soft); border-color: var(--soft); color: var(--snow); }
+.hero-bear, .mid-bear, .cheer { width: 150px; height: 150px; margin: 0 auto 4px; }
+.cheer { width: 190px; height: 190px; width: min(190px, calc(var(--h) * .25)); height: min(190px, calc(var(--h) * .25)); }
+.mid-bear { width: 110px; height: 110px; }
+.wipeout { transform: rotate(165deg); }
+.phone .revealed .glow h1.shout, .phone .revealed h1.shout { font-size: 68px; color: var(--gold); margin-bottom: 12px; }
+.revealed .window.glow { background: var(--water); }
+.done .window.glow, .final .window.glow { position: relative; }
+.corner { position: absolute; right: 12px; bottom: 10px; width: 116px; height: 116px; }
+.done .window.raced { min-height: 136px; padding-right: 134px; }  /* the words wrap beside the bear, never under it */
+.corner.up { top: 8px; bottom: auto; width: 100px; height: 100px; }  /* above "2nd place", which is wide */
+#hi .bidder .bear { display: inline-block; vertical-align: -.22em; width: 1.25em; height: 1.25em; margin-right: .2em; }
+@media (max-height: 600px) {
+  .hero-bear { width: 84px; height: 84px; } .mid-bear { width: 64px; height: 64px; }
+  .cheer { width: 96px; height: 96px; } .corner { width: 80px; height: 80px; } .done .window.raced { min-height: 100px; padding-right: 98px; }
+  .phone .revealed .glow h1.shout, .phone .revealed h1.shout { font-size: 48px; }
+  #face .bear { width: 38px; height: 38px; }
+}
+@media (max-width: 359px) { .corner, .bidding #face { display: none; } .done .window.raced { padding-right: 18px; } .chosen .go { font-size: 24px; padding: 0 10px; } }
+@media (max-height: 460px) and (orientation: landscape) { .shelf { grid-template-columns: repeat(8, 1fr); } .hero-bear, .mid-bear { width: 60px; height: 60px; } .revealed .bear { display: none; } #face .bear { display: block; } }
+@media (min-width: 700px) and (min-height: 700px) { .shelf { grid-template-columns: repeat(6, 1fr); } }
+
+/* ---- the golden bear: winning it, and what there is to win. A gold bear sits on snow, or it would vanish into the gold. */
+.gilded, .dream { background: var(--gold); color: var(--ink); }
+.gilded { padding: 14px 18px 18px; }
+.plinth { width: 180px; margin: 0 auto 10px; padding: 24px 15px 6px; background: var(--snow); }
+.plinth .bear { width: 150px; height: 150px; }
+.phone .gilded h1 { font-size: 40px; }
+.gilded p { margin-top: 6px; font-weight: 800; }
+.gilded button { display: block; width: 100%; margin-top: 10px; }
+.gilded button.go { background: var(--lake); border-color: var(--lake); color: var(--snow); }
+.dream { display: flex; align-items: center; margin-top: 10px; padding: 12px 16px; text-align: left; }
+.dream .bear { flex: none; width: 92px; height: 92px; margin-right: 14px; padding: 6px; border-radius: 50%; background: var(--snow); }
+.dream p { flex: 1; font-size: 20px; font-weight: 900; line-height: 1.25; }
+
+/* ---- snowballs */
+.fight { padding: 16px 10px 8px; }
+.fight p { font-size: 18px; }
+#targets { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 6px; margin-top: 10px; }
+#targets.packing { opacity: .4; }
+.target { min-width: 0; padding: 4px 1px; border: 0; background: var(--ice); }
+.target:active { transform: scale(.95); }
+.target .bear, .target .nobear { width: 100%; height: 62px; margin: 0 0 2px; }
+.target .nobear { display: flex; align-items: center; justify-content: center; background: var(--snow); font: 900 44px/1 Big, Impact, "Arial Narrow", sans-serif; }
+.target small { display: block; max-height: 2.4em; overflow: hidden; font-size: 16px; font-weight: 800; line-height: 1.2; text-overflow: ellipsis; }  /* a name too long for its tile is cut at the end, not split mid-word */
+/* along the bottom, small, and never in the way of a tap */
+#splat { position: fixed; right: 0; bottom: 0; left: 0; z-index: 40; pointer-events: none; text-align: center; }
+#splat img { position: absolute; bottom: 30px; width: 150px; height: 150px; object-fit: contain; animation: pop .35s ease-out; }
+#splat p { position: relative; padding: 10px 14px; background: var(--ink); color: var(--gold); font-size: 20px; font-weight: 900; line-height: 1.2; overflow-wrap: break-word; word-break: break-word; }
+
+/* ---- the champion, on the last screen */
+.champion { padding: 14px 16px 18px; background: var(--lake); color: var(--snow); }
+.champion .crown { display: block; position: relative; width: 104px; margin: 0 auto -24px; }
+.champion .bear { width: 160px; height: 160px; margin: 0 auto 8px; }
+.phone .champion h1 { color: var(--gold); }
+.phone .gilded h1, .phone .champion h1 { max-width: 6.2em; margin-left: auto; margin-right: auto; }  /* two even lines, not one word left over */
+.champion p { margin-top: 8px; font-size: 22px; font-weight: 800; }
+.champline { padding: 14px 16px; background: var(--lake); color: var(--snow); font-size: 24px; font-weight: 900; line-height: 1.2; overflow-wrap: break-word; word-break: break-word; }
+
+@media (max-height: 600px) {
+  .phone .gilded h1, .phone .champion h1 { font-size: 34px; }
+  .champion .crown { width: 76px; margin-bottom: -18px; }
+  .champion .bear { width: 112px; height: 112px; }
+  .dream .bear { width: 76px; height: 76px; }
+  .dream p { font-size: 18px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #targets { grid-template-columns: repeat(8, 1fr); }
+  .phone .gilded h1, .phone .champion h1 { max-width: none; }
+}
+
+/* two phones in one seat */
+#shared { padding: 10px 16px; background: var(--ink); color: var(--gold); font-weight: 800; }
+
+/* bidding with too little money: a panel where the buttons were */
+.broke { padding: 20px 14px 18px; background: var(--ink); color: var(--snow); text-align: center; }
+.broke strong { display: block; margin-bottom: 8px; font: 900 54px/1 Big, Impact, sans-serif; text-transform: uppercase; color: var(--gold); }
+.broke p { font-size: 22px; font-weight: 700; line-height: 1.35; }
+.broke .small { margin-top: 10px; font-size: 17px; }
+.raise button.off span { text-decoration: line-through; text-decoration-thickness: 3px; }
+/* the gold results and what comes next, on one screen */
+@media (max-height: 760px) { .gilded .plinth { width: 140px; padding: 14px 10px 4px; } .gilded .plinth .bear { width: 116px; height: 116px; } }
+@media (max-height: 460px) and (orientation: landscape) { .gilded .plinth { display: none; } }  /* it is at the top of the page too */

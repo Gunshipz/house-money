@@ -1,0 +1,6 @@
+.git
+.env
+data
+docs
+e2e
+tests

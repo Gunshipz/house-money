@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big screen</title>
+<link rel="icon" href="/static/art/icon.png">
+<link rel="apple-touch-icon" href="/static/art/icon.png">
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/tv.css?v=1">
+</head>
+<body>
+<div id="offline" role="status" hidden>Reconnecting…</div>
+<div id="muted" role="status" hidden>Sound off</div>
+<div id="stage" class="under"><div class="player"><div id="player"></div></div></div>
+<div class="screen">
+  <canvas id="snow" hidden></canvas>
+  <div id="world">
+    <main id="app"></main>
+    <div class="bar num"><span id="join"></span><span id="where"></span><span id="in"></span></div>
+    <div id="air"></div>
+  </div>
+</div>
+<div id="start">
+  <h1>Big screen</h1>
+  <input id="code" type="password" aria-label="Host code" placeholder="Host code" autocomplete="off">
+  <p id="msg" class="err" role="alert"></p>
+  <button id="begin" class="go">Start the screen</button>
+</div>
+<script src="/party.js"></script>
+<script src="/static/common.js?v=1"></script>
+<script src="/static/tv-theatre.js?v=1"></script>
+<script src="/static/sound.js?v=1"></script>
+<script src="/static/crowns.js?v=1"></script>
+<script>
+var app = $("app"), s = null, drawn = "", LEADIN = 5;
+var heard = 0;  // when the last reply came, on the page's own stopwatch: the TV's wall clock may be changed
+
+/* ---- opening the screen: the click is what lets the browser play sound */
+$("code").value = store(KEYNAME) || "";
+if ($("code").value) call("/api/tv").then(function () { $("code").hidden = true; }, function () {});
+$("code").onkeydown = function (e) { if (e.key === "Enter") $("begin").click(); };
+function fullScreen() {
+  var root = document.documentElement;
+  if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().catch(function () {});
+}
+/* Full screen lost (Escape, another window): any click brings it back. After a reload nothing has focus, so Enter presses Start from anywhere. */
+document.addEventListener("click", function () { if ($("start").hidden) fullScreen(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.repeat && !$("start").hidden && !/^(INPUT|BUTTON)$/.test(e.target.tagName)) $("begin").click(); });
+$("begin").onclick = function () {
+  if (window.sound) sound.start();
+  store(KEYNAME, $("code").value.trim());
+  fullScreen();
+  $("begin").disabled = true;
+  call("/api/tv").then(function () {
+    $("start").hidden = true; document.body.style.cursor = "none"; stayAwake();
+    loadApi();
+    poll(function () { return "/api/tv"; }, 500, function (n) { if (!n.error) { s = n; heard = performance.now(); follow(); draw(); snowballs(); } }, function () { return s && s.auction ? 4000 : 0; });
+    setInterval(function () { if (s) { runClip(); draw(); } }, 100);
+  }, function (e) {
+    $("begin").disabled = false; $("code").hidden = false;
+    $("msg").textContent = e.status === 401 ? "That code isn't right." : e.status === 429 ? e.message : "No connection. Try again.";
+  });
+};
+
+/* ---- movie clips. States: loading > ready > run > played, or failed.
+   Each clip starts 5 s early behind this page, so YouTube's title strip and any stall happen out of sight. */
+var player = null, playerOk = false, clip = null, replays = null;
+function loadApi() {
+  var t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(t);
+}
+window.onYouTubeIframeAPIReady = function () {
+  player = new YT.Player("player", {
+    width: "100%", height: "100%",
+    playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
+    events: {
+      onReady: function () { playerOk = true; if (clip) cue(clip); },
+      onError: function () { if (clip) { hideClip(); clip.state = "failed"; } }
+    }
+  });
+};
+function cue(c) {
+  hideClip();
+  clip = { q: c.q, video: c.video, start: c.start, end: c.end, state: "loading", at: serverNow(), shown: false, seen: false, early: false };
+  if (playerOk) { player.mute(); player.loadVideoById({ videoId: c.video, startSeconds: c.start - LEADIN }); }
+}
+function hideClip() {
+  $("stage").className = "under";
+  if (playerOk) { player.mute(); player.pauseVideo(); }
+}
+function rewind() { hideClip(); player.seekTo(clip.start - LEADIN, true); clip.shown = clip.early = false; }
+function follow() {
+  if (!s.clip) return;
+  if (!clip || clip.q !== s.clip.q || clip.video !== s.clip.video || clip.start !== s.clip.start) cue(s.clip);
+  if (replays !== null && replays !== s.clip.replay) {
+    if (clip.state === "failed") { if (window.YT) cue(clip); else { loadApi(); clip.state = "loading"; clip.at = serverNow(); } }
+    else if (clip.state === "played") { rewind(); clip.state = "ready"; clip.at = serverNow(); }
+    else if (live() && serverNow() > s.opens_at) cue(clip);  // frozen or stalled: load it again
+  }
+  replays = s.clip.replay;
+}
+function live() { return s.game === "movies" && s.phase === "open" && s.q === clip.q; }
+function runClip() {
+  if (!clip || clip.state === "failed") return;
+  var on = live(), t = playerOk ? player.getCurrentTime() || 0 : 0, playing = playerOk && player.getPlayerState() === 1;
+  if (clip.state === "played") { if (!on) { rewind(); clip.state = "ready"; clip.seen = false; } return; }
+  if (clip.state === "loading" && playing && t >= clip.start - LEADIN + 0.7 && t < clip.end) {
+    if (on) clip.state = "run"; else { rewind(); clip.state = "ready"; }
+    call("/api/tv/ready", { q: clip.q }).catch(function () {});
+  }
+  if (clip.state === "ready" && on) { player.mute(); player.playVideo(); clip.state = "run"; clip.at = serverNow(); }
+  if (clip.state === "run") {
+    if (!on) { rewind(); clip.state = "ready"; return; }
+    if (playing && t < clip.start) clip.early = true;  // after a rewind the player reports the old position for a moment
+    if (clip.early && !clip.shown && playing && t >= clip.start && serverNow() >= s.opens_at) {
+      clip.shown = clip.seen = true;
+      player.unMute(); player.setVolume(100); $("stage").className = "";
+    }
+    if (clip.shown) player.unloadModule("captions");  // every tick: they can load late, and can name the characters
+    if (clip.early && t >= clip.end) { hideClip(); clip.state = "played"; return; }
+  }
+  if (on && !clip.shown && serverNow() > Math.max(s.opens_at, clip.at + LEADIN) + 12) { hideClip(); clip.state = "failed"; }
+}
+
+/* ---- what the room sees */
+var W = 1366, H = 768, zoom = 1;   // the drawing stage: at least 1024 x 768, the shape of the window, scaled to fill it
+var shown = null, view = null;     // which screen is up, and its nodes; the same screen is updated, not rebuilt
+var known = null;                  // guests already in their seats
+var sky = $("snow"), fx = theatre(sky);
+
+function fitWindow() {
+  zoom = Math.min(innerWidth / 1024, innerHeight / 768);
+  W = innerWidth / zoom; H = innerHeight / zoom;
+  var w = $("world").style;
+  w.width = W + "px"; w.height = H + "px"; w.transform = "scale(" + zoom + ")";
+  view = null; drawn = ""; bars = null;
+  fx.size(zoom, W, H);
+  if (s) draw();
+}
+function play(name) { if (window.sound && $("stage").className) sound.play(name); }  // never over a clip
+document.addEventListener("keydown", function (e) {
+  if (!window.sound || e.repeat || (e.key !== "m" && e.key !== "M") || e.target.tagName === "INPUT") return;
+  sound.on = !sound.on; $("muted").hidden = sound.on;
+});
+/* A phone can't open "localhost": it means the phone itself. */
+var HERE = /^(localhost|127\.|\[::1\])/.test(SITE);
+$("join").textContent = "Join: " + SITE; document.title = PARTY;
+
+function at(node, x, y, w, h) {
+  var st = node.style;
+  st.left = x + "px"; st.top = y + "px";
+  if (w !== undefined) st.width = w + "px";
+  if (h !== undefined) st.height = h + "px";
+  return node;
+}
+/* A screen keeps its nodes while its id stays the same. Returns true when it was just built. */
+function screenFor(id) {
+  if (view && view.id === id && view.node.parentNode === app) return false;
+  view = { id: id, node: el("div.view"), parts: {} };
+  fill(app, [view.node]);
+  return true;
+}
+function add(node) { view.node.appendChild(node); return node; }
+/* The biggest size, up to max, at which `words` fits w by h, on one line or broken at the space nearest the middle. */
+function fitText(box, words, w, h, max) {
+  var span = el("span.fit", words), mid = words.length / 2, cut = -1, best, i;
+  fill(box, [span]);
+  function size() {
+    span.style.fontSize = "100px";
+    return Math.min(max, 100 * w / (span.offsetWidth + 2), 100 * h / span.offsetHeight);
+  }
+  best = size();
+  var at_ = words.indexOf(" ") > 0 ? " " : "-";
+  for (i = 1; i < words.length - 1; i++) if (words[i] === at_ && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i;
+  if (cut > 0 && best < max) {
+    var one = best;
+    span.textContent = words.slice(0, words[cut] === "-" ? cut + 1 : cut);
+    span.appendChild(el("br"));
+    span.appendChild(document.createTextNode(words.slice(cut + 1)));
+    best = size();
+    if (best <= one * 1.15) { span.textContent = words; best = one; }
+  }
+  span.style.fontSize = (best = Math.floor(best * 10) / 10) + "px";
+  while (span.offsetWidth > w && best > 8) span.style.fontSize = (best -= 0.5) + "px";  // small text does not shrink quite evenly
+  return best;
+}
+/* Rules are read from across the room: as big as fits, and no smaller than 26. */
+function shrink(node, size, over, floor) {
+  do node.style.fontSize = size + "px";
+  while (over() && (size -= 2) >= (floor || 26));
+}
+/* A seat, or a playbill card on the podium: the node and the plate to put things in. */
+function house(cls, w, h) {
+  var node = el("div.house" + cls), pane = el("div.pane.window");
+  node.appendChild(pane);
+  node.style.width = w + "px"; node.style.height = h + "px";
+  return { node: node, pane: pane };
+}
+function paneText(pane, kids) { fill(pane, kids); }
+
+function draw() {
+  if (s.auction) return auction(s.auction);  // the server sends it for "auction" and "final" only
+  if (seen) seen.phase = null;  // back from a game, the end starts at its first page again
+  var open = s.phase === "open", left = open ? Math.min(4, Math.ceil(s.opens_at - serverNow())) : 0;  // 4 is "Ready?", without a number
+  var mode = left > 0 ? "count" : open ? (s.game === "math" ? "race" : "ask") : s.phase || s.game;
+  if (mode === "ask" && s.game === "movies" && clip && clip.state !== "failed" && !clip.seen) mode = "soon";
+  var quiz = !!GAMES[s.game] && s.game !== "math";
+  sky.off = !$("stage").className;
+  fx.lamps(open && left <= 0 ? Math.ceil(30 * Math.max(0, timeLeft(s)) / s.limit) : 30);
+  $("world").className = "m-" + (mode === "done" && s.game === "warmup" ? "ready" : mode);
+  var hit = performance.now() < hitUntil && (s.game === "lobby" || hitSaid.length <= 26) ? hitSaid : "";  // who hit whom, in the middle of the bar. Two long names have no room beside the address, which stays
+  $("join").hidden = s.game === "lobby";
+  $("where").textContent = hit || (quiz && s.q >= 0 && s.phase !== "done" ? "Question " + (s.q + 1) + " of " + s.total : "");
+  $("in").textContent = open && left <= 0 ? s.locked_in + " of " + (s.locked_in + s.waiting) + (s.game === "math" ? " finished" : " in") : s.joined + (s.joined === 1 ? " player" : " players");
+  if (s.board) {
+    // whoever is here when the page opens, or arrives during a game, is simply lit; only the lobby rings the bell
+    if (!known) { known = {}; s.board.forEach(function (p) { known[p.n] = true; }); }
+    else if (mode !== "lobby") s.board.forEach(function (p) { known[p.n] = true; });
+  }
+  if (mode === "race") return race();
+  if (mode === "ask") tower();
+  var bad = mode === "ask" && s.game === "movies" && clip && clip.state === "failed";
+  var key = JSON.stringify([mode, s.game, s.q, left > 0 ? left : 0, bad, s.waiting_names, s.void, s.picks, s.fastest, mode === "ask" ? timeLeft(s) <= 0 : s.board, s.gold_up, s.gold_round]);
+  if (key === drawn) return;
+  drawn = key; bars = null;
+  if (mode !== "revealed") fx.spot(null);
+  if (mode !== "done") fx.confetti(null);
+  var was = shown;
+  shown = mode === "count" ? "count" : mode + ":" + s.game + ":" + s.q;
+  if (mode === "lobby") lobby();
+  else if (mode === "count") count(left);
+  else if (mode === "soon") {
+    if (screenFor(shown)) add(el("div.a.card.big", [el("h1", "Watch closely…")]));
+  }
+  else if (mode === "ask") ask(bad);
+  else if (mode === "revealed") revealed(was !== null && /^(ask|soon|count)/.test(was));
+  else if (mode === "done" && s.game === "warmup") {
+    waitingScreen(false, function () { return add(el("div.a.card.big.ready", [el("h1", ["Everybody ready?", el("br"), "Now it counts."])])); });
+  }
+  else if (mode === "done") winners(was !== null && was !== shown);
+  else waitingScreen(!!s.gold_up, function (under) {
+    var head = el("h1", GAMES[s.game]), list = el("div.rules", RULES[s.game].map(function (r) { return el("p", r); }));
+    var card = add(el("div.a.card.big.ruled" + (under ? ".crowded" : ""), [head, list]));
+    card.style.bottom = under + "px";
+    shrink(list, 44, function () { return head.offsetHeight + list.offsetHeight > card.clientHeight - (under ? 16 : 32); }, under ? 28 : 26);
+    return card;
+  });
+}
+
+/* A game's rules and "Everybody ready?": everyone's bear stands along the bottom, something to throw at. While the golden bear is
+   still to be won they all stand there in gold, under the line that says how to get it. card(under) builds the rest above. */
+function waitingScreen(gold, card) {
+  var people = s.board.slice().sort(function (a, b) { return a.n - b.n; }), row = people.length <= 14;
+  var tall = (gold ? 112 : 0) + (row ? 128 : 0);
+  if (screenFor(shown + [gold, row])) {
+    card(tall).style.bottom = tall + "px";
+    if (tall) {
+      var band = add(at(el("div.a.crowd" + (gold ? ".goldup" : "")), 0, H - 56 - tall, W, tall));
+      if (gold) { var line = inside(band, el("div.goldline.d")); fitText(line, GOLDEN, Math.min(W - 48, 960), 104, 60); }  // two big lines, not one long one
+      if (row) view.parts.crowd = inside(band, el("div.guests"));
+    }
+  }
+  var box = view.parts.crowd, key = JSON.stringify(people.map(function (p) { return [p.n, p.bear]; }));
+  if (!box || view.parts.who === key) return;
+  view.parts.who = key;
+  var w = Math.min(130, Math.floor((W - 16) / Math.max(1, people.length))), px = Math.min(118, w - 4);
+  fill(box, people.map(function (p, i) {
+    var face = bear(p.bear && (gold ? "gold/" + p.bear.replace("gold/", "") : p.bear), "", true) || el("i.nobear.arch", "?");
+    face.style.width = face.style.height = px + "px";
+    var cell = el("div.guest", [face]);
+    cell.style.width = w + "px"; cell.setAttribute("data-n", p.n);
+    if (gold) face.animate([{ transform: "none" }, { transform: "translateY(-10px)", offset: 0.07 }, { transform: "none", offset: 0.14 }, { transform: "none" }],
+      { duration: 2600, delay: i * 110, iterations: Infinity });  // a wave along the row
+    return cell;
+  }));
+}
+
+/* ---- snowballs. Every throw is its own flight, so any number are in the air at once. They live in one layer over the views, which
+   outlasts a rebuilt screen or a seat that moves. An element with data-n stands for that player and can throw and be hit. */
+var air = $("air"), thrown = null, flying = [], pops = {}, stuck = {}, hits = 0, hitSaid = "", hitUntil = 0;
+["ball", "splat"].forEach(function (n) { new Image().src = "/static/art/" + n + ".png"; });  // the first one must not fly unseen
+function later(fn, ms) { flying.push(setTimeout(fn, ms)); }
+function snowballs() {
+  var old = !thrown;  // what was thrown before the page opened stays thrown
+  if (old) thrown = {};
+  if (!s.throws) {  // a question, the auction, the end: everything goes at once
+    flying.forEach(clearTimeout); flying = []; pops = {}; stuck = {}; hitUntil = 0;
+    air.textContent = "";
+    return;
+  }
+  s.throws.forEach(function (t) {
+    if (thrown[t.id]) return;
+    thrown[t.id] = true;
+    // the same wait for each, so the rhythm people tapped is kept
+    if (!old) later(function () { toss(t.from, t.to); }, Math.max(0, Math.min(2000, (t.at + 0.7 - serverNow()) * 1000)));
+  });
+}
+function standsFor(n) {
+  var e = app.querySelector('[data-n="' + n + '"]');
+  return e && (e.querySelector(".bear, .nobear") || e.querySelector(".chair") || e);
+}
+function middle(node) {
+  var r = node.getBoundingClientRect();
+  return { x: (r.left + r.width / 2) / zoom, y: (r.top + r.height / 2) / zoom, w: r.width / zoom, h: r.height / zoom };
+}
+function player_(n) { return (s.board || []).filter(function (p) { return p.n === n; })[0] || { name: "Someone" }; }
+function somewhere(n) { return W * (0.12 + 0.76 * (n * 0.618 % 1)); }  // a place along the bottom edge, their own
+function art(name, cls, x, y, size) {
+  var i = el("img." + cls);
+  i.src = "/static/art/" + name + ".png"; i.alt = "";
+  at(i, x - size / 2, y - size / 2, size);
+  air.appendChild(i);
+  return i;
+}
+/* Someone who is not on the screen comes up from the bottom to take it. */
+function popUp(n) {
+  var p = pops[n];
+  if (!p) {
+    var size = 110, x = somewhere(n), y = H - size - ($("world").className === "m-done" ? 0 : 56);  // above the bar, where there is one
+    var face = bear(player_(n).bear, "", true) || el("i.nobear.arch", "?"), node = el("div.popup", [face]);
+    air.appendChild(at(node, x - size / 2, y, size, size));
+    node.animate([{ transform: "translateY(240px)" }, { transform: "none" }], { duration: 250, easing: "ease-out" });
+    p = pops[n] = { node: node, face: face, spot: { x: x, y: y + size / 2, w: size, h: size }, due: 0 };
+  }
+  p.due++;
+  return p;
+}
+function toss(from, to) {
+  var thrower = standsFor(from), target = standsFor(to), pop = target ? null : popUp(to);
+  var a = thrower ? middle(thrower) : { x: somewhere(from + 0.5), y: H + 40 }, b = pop ? pop.spot : middle(target);
+  var ball = art("ball", "ball", a.x, a.y, 48), dx = b.x - a.x, dy = b.y - a.y, peak = Math.max(50, Math.min(a.y, b.y) - 90) - a.y;
+  ball.animate([{ transform: "translate(0,0) scale(.6)" },
+    { transform: "translate(" + dx / 2 + "px," + peak + "px) scale(1.3) rotate(200deg)", easing: "cubic-bezier(.4,0,.9,.6)" },
+    { transform: "translate(" + dx + "px," + dy + "px) scale(1) rotate(400deg)" }],
+    { duration: 620, easing: "cubic-bezier(.1,.5,.6,1)", fill: "forwards" });
+  later(function () {
+    air.removeChild(ball);
+    var hit = pop ? pop.face : standsFor(to);
+    if (hit && hit.shake) hit.shake.cancel();  // measured standing still
+    var spot = pop ? pop.spot : hit ? middle(hit) : b;  // the seat may have moved meanwhile
+    // about half the bear, on one of four places in turn, and never more than two on anyone: under any barrage the bear and the name still show
+    var room = Math.min(spot.w, spot.h), place = [[-0.2, -0.2], [0.2, 0.12], [0.2, -0.2], [-0.2, 0.12]][hits++ % 4];
+    var splat = art("splat", "splat", spot.x + place[0] * room, spot.y + place[1] * room, Math.max(34, Math.min(130, room * 0.52)));
+    var on = stuck[to] = stuck[to] || [];
+    if (on.push(splat) > 2) on.shift().style.display = "none";
+    splat.animate([{ transform: "scale(.3)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 180 });
+    if (hit) hit.shake = hit.animate([{ transform: "none" }, { transform: "translateX(12px) rotate(16deg)" }, { transform: "translateX(-7px) rotate(-9deg)" }, { transform: "none" }], { duration: 450 });
+    hitSaid = player_(from).name + " got " + player_(to).name + "!"; hitUntil = performance.now() + 2000;
+    play("splat");
+    later(function () {
+      splat.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(8px)" }], { duration: 450, fill: "forwards" });
+      var gone = pop && !--pop.due;
+      if (gone) { delete pops[to]; pop.node.animate([{ transform: "none" }, { transform: "translateY(240px)" }], { duration: 400, easing: "ease-in", fill: "forwards" }); }
+      later(function () { air.removeChild(splat); if (on[0] === splat) on.shift(); if (gone) air.removeChild(pop.node); }, 450);
+    }, 1300);
+  }, 620);
+}
+
+function count(left) {
+  if (screenFor("count:" + s.game)) {
+    var num = el("div.count.serif"), name = el("h2.card.countname", GAMES[s.game]);
+    add(at(el("div.a.mid", [name, el("div.clockface", [num])]), 0, 0, W, H - 56));
+    view.parts.num = num;
+  }
+  var n = view.parts.num;
+  var word = left > 3 ? "Ready?" : String(left);
+  if (n.textContent === word) return;
+  n.textContent = word;
+  if (left > 3) { n.className = "count serif word"; return; }
+  n.className = "count serif"; void n.offsetWidth; n.className += " tick";
+  play("tick");
+}
+
+/* The house. Every guest has a seat, in the order they came, in curved and centred rows. All seats share one size and one
+   drawing, so a new size is only a transform: they glide there. */
+var SEAT_W = 200, FEW = 16;  // up to FEW players there is room for everyone's bear; a bigger crowd gets names only
+function seatName(words, name, tall) {
+  if (tall) {
+    if (fitText(words, name, 184, 42, 32) < 24) { words.style.fontFamily = "Big, Impact, sans-serif"; fitText(words, name, 184, 42, 32); }
+    return;
+  }
+  if (fitText(words, name, 180, 62, 44) >= 30) return;
+  words.style.fontFamily = "Big, Impact, sans-serif";  // a long name goes narrow before it goes small
+  if (fitText(words, name, 180, 62, 44) >= 30) return;
+  var span = el("span.fit.wrap.any", name);
+  span.style.width = "182px"; span.style.fontSize = "29px";
+  fill(words, [span]);
+  if (span.offsetHeight > 64) span.style.wordBreak = "break-all";
+}
+function lobby() {
+  var people = s.board.slice().sort(function (a, b) { return a.n - b.n; });
+  var tall = people.length <= FEW, SEAT_H = tall ? 180 : 84;
+  if (screenFor("lobby" + tall)) {
+    var img = el("img.qr"), pop = el("p.pop.num"), hello = el("div.hello"), title = el("h1.shout", PARTY);
+    img.src = "/qr.svg"; img.alt = "Code to join the games";
+    add(el("div.a.lobbyback")); add(el("div.a.qrbox", [img]));
+    var sign = add(at(el("div.a.card.sign", [title, el("p.url", HERE ? "Phones can't open " + SITE : SITE), el("p.long", HERE ? "Open this page by the computer's address instead, such as http://192.168.0.10:8000/screen" : LENGTH), el("p.team", TEAM), hello, pop]), 340, 0, W - 340));
+    for (var size = 92; title.offsetHeight > 100 && size > 40; size -= 2) title.style.fontSize = size - 2 + "px";
+    var url = sign.querySelector(".url");
+    for (size = 48; url.offsetWidth > sign.clientWidth - 30 && size > 30; size -= 2) url.style.fontSize = size - 2 + "px";
+    var seats = add(el("div.a.seats"));
+    view.parts = { pop: pop, hello: hello, seats: seats, houses: {} };
+  }
+  view.parts.pop.textContent = people.length + " seated";
+  var newest = people[people.length - 1], hello_ = newest ? "Welcome, " + newest.name + " " + newest.title : "";
+  if (view.parts.said !== hello_) { view.parts.said = hello_; fitText(view.parts.hello, hello_, W - 380, 30, 26); }
+
+  var x0 = 20, y0 = 340, aw = W - 40, ah = H - 56 - y0, n = people.length, cols = 1, best = 0, c;
+  for (c = 1; c <= 12; c++) {
+    var fit = Math.min(aw / c / (SEAT_W + 8), (ah - 10) / Math.max(1, Math.ceil(n / c)) / (SEAT_H + 8), 1.7);
+    if (fit > best + 0.001) { best = fit; cols = c; }
+  }
+  var rows = Math.max(1, Math.ceil(n / cols)), cw = (SEAT_W + 8) * best, ch = (SEAT_H + 8) * best;
+  var top = y0 + Math.max(0, ah - 10 - rows * ch) / 2 + 10;
+  var seen = {}, arrived = 0, i = 0, row, col;
+  for (row = 0; row < rows; row++) {
+    // as even as they come: rows differ by one at most, so nobody sits alone on the last
+    var inRow = Math.floor(n / rows) + (row < n % rows ? 1 : 0), mid = (inRow - 1) / 2;
+    for (col = 0; col < inRow; col++, i++) {
+      var p = people[i], h = view.parts.houses[p.n];
+      var x = x0 + aw / 2 + (col - mid) * cw - SEAT_W * best / 2;
+      var y = top + row * ch;
+      var fresh = !h;
+      if (fresh) {
+        var made = house(".a.on", SEAT_W, SEAT_H), face = el("div.face"), chair = el("div.chair" + (tall ? ".tall" : ""), [tall ? face : null, made.pane]), words = el("div");
+        made.node.textContent = ""; made.node.appendChild(chair); made.pane.appendChild(words);
+        h = view.parts.houses[p.n] = { node: made.node, words: words, face: face, name: null };
+        made.node.setAttribute("data-n", p.n);
+        if (!known[p.n]) { chair.className += " arrive"; arrived++; known[p.n] = true; }
+      }
+      h.node.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + best.toFixed(3) + ")";
+      h.node.style.zIndex = row + 1;
+      if (fresh) view.parts.seats.appendChild(h.node);
+      if (h.name !== p.name) { h.name = p.name; seatName(h.words, p.name, tall); }
+      if (tall && h.bear !== p.bear) { h.bear = p.bear; fill(h.face, [bear(p.bear, "", true) || el("i.nobear.arch", "?")]); }
+      seen[p.n] = true;
+    }
+  }
+  Object.keys(view.parts.houses).forEach(function (k) {
+    if (!seen[k]) { view.parts.seats.removeChild(view.parts.houses[k].node); delete view.parts.houses[k]; }
+  });
+  if (arrived) play("join");
+}
+
+/* Like fitText, but over as many lines as it takes: six answers make narrow cards. */
+function fitWrap(box, words, w, h, max) {
+  var span = el("span.fit.wrap", words), size = max;
+  span.style.width = w + "px";
+  fill(box, [span]);
+  do span.style.fontSize = size + "px";
+  while ((span.offsetHeight > h || span.scrollWidth > span.clientWidth) && --size > 10);
+}
+
+/* The answers, four or six. In a question they stand two across; at the reveal, in one row with the votes. */
+function choice(i, x, y, w, h, cls, right) {
+  cls += ".a" + i;
+  var text = s.question.choices[i], words = el("div.words"), box = el("div.choice" + cls, [el("b.L.arch", i === right ? "✓" : LETTERS[i]), words]);
+  add(at(box, x, y, w, h));
+  if (cls.indexOf(".six") >= 0) {
+    if (cls.indexOf(".rv") >= 0) fitWrap(words, text, w - 20, i === right ? 66 : 70, i === right ? 52 : 38);
+    else fitText(words, text, w - 90, h - 8, 40);
+  }
+  else if (cls.indexOf(".rv") >= 0) fitText(words, text, w - 34, 80, 54);
+  else fitText(words, text, w - 110, h - 10, 46);
+  return box;
+}
+
+/* the seconds: kept up to date on every pass, without rebuilding the question */
+function tower() {
+  if (!view || !view.parts.secs) return;
+  var t = Math.max(0, timeLeft(s)), n = Math.ceil(t);
+  if (view.parts.secs.textContent === String(n)) return;
+  view.parts.secs.textContent = n;
+  if (n > 0 && n <= 5) play("tick");
+}
+
+function ask(bad) {
+  var built = screenFor("ask:" + s.game + ":" + s.q), appH = H - 56, side = Math.round(Math.max(330, W * 0.32)), aw = W - side;
+  var top = 500;  // where the roll call starts
+  if (built) {
+    add(at(el("div.a.side", [el("div.arch")]), W - side, 0, side, top));
+    var q = el("h2", s.question.text), soft = el("p.soft", "Clip didn't load");
+    add(at(el("div.a.card.q", [soft, q]), 0, 0, aw));
+    for (var size = 66; q.offsetHeight > 215 && size > 40; size -= 2) q.style.fontSize = size - 2 + "px";
+    var n = s.question.choices.length, six = n > 4, high = six ? 250 / 3 : 125;
+    for (var i = 0; i < n; i++) choice(i, (i % 2) * aw / 2, 250 + Math.floor(i / 2) * high, aw / 2, high, six ? ".six" : "");
+    var secs = add(at(el("div.a.secs.num"), W - side, 62, side));
+    add(at(el("div.a.unit", "seconds"), W - side, 322, side));
+    var note = add(at(el("div.a.card.note"), W - side + 34, 370, side - 68));
+    add(at(el("div.a.roll"), 0, top, W, appH - top));
+    view.parts = { soft: soft, secs: secs, note: note, minis: {}, layout: "" };
+    tower();
+  }
+  view.parts.soft.hidden = !bad;
+  var w = s.waiting_names, up = timeLeft(s) <= 0;
+  var note2 = !s.joined ? "" : up ? "Time's up!" : !w.length ? "Everyone's in!" : w.length <= 6 ? "Waiting for " + w.join(", ") : "";
+  view.parts.note.textContent = note2;
+  view.parts.note.hidden = !note2;
+  windows(built, up, W - 16, appH);
+}
+
+/* Every guest's window: dark until their answer is in. Once time is up nothing changes, so nobody lights who did not answer. */
+function windows(built, up, aw, appH) {
+  var people = s.board.slice().sort(function (a, b) { return a.n - b.n; }), n = people.length, minis = view.parts.minis;
+  var top = 508, ah = appH - top - 4, cols = 1, best = -1, c, i;
+  for (c = 4; c <= 14; c++) {
+    var score = Math.min(aw / c / 7, (Math.min(72, ah / Math.ceil(n / c)) - 8) * 0.75);
+    if (score > best) { best = score; cols = c; }
+  }
+  var cw = aw / cols, ch = Math.min(72, ah / Math.max(1, Math.ceil(n / cols))), names = n <= 60 || best >= 13;
+  var faces = n <= 14, x0 = 11;  // one row of bears: dark until their answer is in
+  if (faces) { cols = n; cw = Math.min(150, aw / n); ch = ah; x0 = 11 + (aw - cw * n) / 2; }
+  var layout = [cols, ch, names].join(), moved = layout !== view.parts.layout, locked = false;
+  view.parts.layout = layout;
+  view.node.classList.toggle("quiet", built);
+  people.forEach(function (p, i) {
+    var m = minis[p.n], fresh = !m;
+    if (fresh) {
+      var win = el("div.win");
+      m = minis[p.n] = { node: el("div.mini" + (faces ? ".face" : ""), [win]), win: win, on: false };
+      add(m.node);
+    }
+    if (fresh || moved || m.name !== p.name || m.bear !== p.bear) {
+      m.name = p.name; m.bear = p.bear; m.node.classList.toggle("face", faces);
+      at(m.node, x0 + (i % cols) * cw, top + Math.floor(i / cols) * ch, cw - 6, ch - 5);
+      if (faces) {
+        var img = bear(p.bear, "", true) || el("i.nobear", "?"), under = el("div.under"), px = Math.min(cw - 18, ch - 60) + "px";
+        img.style.width = img.style.height = px;
+        fill(m.win, [img, under]); fitText(under, p.name, cw - 14, 36, 26);
+      }
+      else if (names) fitText(m.win, p.name, cw - 16, ch - 9, 30); else m.win.textContent = "";
+    }
+    if (up && !built) return;
+    var on = s.waiting_names.indexOf(p.name) < 0 && !(up && built);
+    if (on && !m.on && !built && !fresh) locked = true;
+    m.on = on;
+    m.node.classList.toggle("on", on);
+  });
+  Object.keys(minis).forEach(function (k) {
+    if (!people.some(function (p) { return p.n === +k; })) { view.node.removeChild(minis[k].node); delete minis[k]; }
+  });
+  if (locked) play("lock");
+}
+
+/* The big moment: the wrong answers go dark, the right one lights on the chord, votes, then the fastest houses rise. */
+function revealed(live) {
+  var appH = H - 56, i;
+  if (screenFor("revealed:" + s.game + ":" + s.q)) {
+    view.node.className = "view " + (live ? "go" : "settled");
+    var q = el("h2", s.question.text);
+    add(el("div.a.card.q.revealq", [q]));
+    for (var size = 50; q.offsetHeight > 130 && size > 39; size -= 2) q.style.fontSize = size - 2 + "px";
+    // with six, the right answer is as wide as two of the others
+    var n = s.question.choices.length, six = n > 4, gap = six ? 10 : 16, x = 20, spots = [];
+    var cw = (W - 40 - (n - 1) * gap) / (six ? n + 1 : n);
+    for (i = 0; i < n; i++) {
+      var right = i === s.question.answer, wide = six && right ? cw * 2 : cw;
+      spots.push([x + wide / 2, 235]);
+      choice(i, x, 170, wide, 130, ".rv" + (six ? ".six" : "") + (right ? ".right" : ".dim"), s.question.answer).appendChild(el("em.num", s.picks[i]));
+      x += wide + gap;
+    }
+    view.parts.stand = add(at(el("div.a.stand"), 0, 0, W, appH));
+    if (live) { play("reveal"); fx.spot(spots, s.question.answer); }
+  }
+  var result = JSON.stringify([s.void, s.fastest]);
+  if (result === view.parts.result) return;
+  if (view.parts.result) view.node.className = "view settled";   // a change to what is shown, not a new reveal
+  view.parts.result = result;
+  podium(view.parts.stand, appH);
+}
+
+function podium(stand, appH) {
+  var f = s.fastest, kids = [];
+  stand.textContent = "";
+  if (s.void || !f.length) {
+    stand.appendChild(at(el("div.a.card.verdict.winner.serif", s.void ? "Not counted" : "Nobody got it"), W / 2 - 360, 340, 720));
+    return;
+  }
+  // places by time, so a tie shares a place and a size; the winner stands in the middle
+  var place = f.map(function (p) { return f.filter(function (o) { return o.t < p.t; }).length + 1; });
+  var order = f.length === 1 ? [0] : f.length === 2 ? [1, 0] : [1, 0, 2];
+  if (place[0] === 1 && place[1] === 1) order = f.length === 2 ? [0, 1] : [0, 1, 2];
+  var weight = order.map(function (i) { return place[i] === 1 ? 1.65 : 1; });
+  var total = weight.reduce(function (a, b) { return a + b; }, 0), room = Math.min(W - 132, 1234);
+  var unit = Math.min((room - 30 * (order.length - 1)) / total, 330);
+  var x = (W - unit * total - 30 * (order.length - 1)) / 2, tall = appH - 318;
+  order.forEach(function (i, k) {
+    var p = f[i], first = place[i] === 1, w = unit * weight[k], wh = tall * (first ? 1 : 0.76);
+    var made = house(".a.pod" + (first ? ".first" : ""), Math.round(w), Math.round(wh));
+    var label = el("div.rank1", first ? "Fastest" : nth(place[i])), name = el("div"), title = el("div.titled"), time = el("div.t", secs(p.t));
+    label.style.fontSize = (first ? 44 : 30) + "px";
+    time.style.fontSize = (first ? 64 : 38) + "px";
+    var face = bear(p.bear, "", true), px = face ? Math.round(Math.min(w * 0.6, wh * (first ? 0.34 : 0.32))) : 0;
+    if (face) face.style.width = face.style.height = px + "px";
+    paneText(made.pane, [face, label, name, title, time]);
+    stand.appendChild(at(made.node, x, appH - wh));
+    fitText(name, p.name, w - 30, wh - (first ? 180 : 122) - px, first ? 90 : 52);
+    fitText(title, p.title, w - 34, first ? 40 : 34, first ? 34 : 24);
+    made.node.style.animationDelay = [1.75, 2.2, 2.5][i] + "s";
+    x += w + 30;
+  });
+}
+
+/* Lights show how many problems each player has done, never how many are right, so the ending stays a surprise. */
+var bars = null;
+function race() {
+  if (s.board.length <= 11) return hill();
+  drawn = "race";
+  shown = "race";
+  if (!bars || !view || view.id !== "race") {
+    screenFor("race");
+    bars = {};
+    var c = el("span.num"), g = el("div.a"), none = el("div.a.card.empty", "Problems done light up here"), others = el("div.a.card.others");
+    c.id = "clock"; g.id = "bars";
+    add(el("div.a.card.racehead", [el("h2", ["Math Race · ", c])]));
+    add(at(g, 0, 84, W)); add(none); add(at(others, W / 2, H - 56 - 40));
+    view.parts = { none: none, list: g, others: others };
+  }
+  var time = timeLeft(s) <= 0 ? "Time's up!" : secs(Math.max(0, serverNow() - s.opens_at), 1);
+  if ($("clock").textContent !== time) $("clock").textContent = time;
+  var top = s.race.slice().sort(function (a, b) { return b.done - a.done || a.t - b.t; }).slice(0, 10);
+  view.parts.none.hidden = !!top.length;
+  var pitch = (H - 56 - 84 - 50) / 10, here = {};
+  view.parts.others.hidden = s.joined <= top.length || !top.length;
+  view.parts.others.textContent = "and " + (s.joined - top.length) + " more in the race";
+  top.forEach(function (r, i) {
+    var b = bars[r.n];
+    if (!b) {
+      var who = el("div.card.who"), num = el("div.card.num"), lights = [], j;
+      for (j = 0; j < s.total; j++) lights.push(el("i.light"));
+      var row = el("div.lane", [who, el("div.lights", lights), num]);
+      row.style.height = pitch - 7 + "px";
+      view.parts.list.appendChild(row);
+      b = bars[r.n] = { row: row, lights: lights, num: num };
+      fitText(who, r.name, 254, pitch - 12, 32);
+    }
+    var move = "translateY(" + i * pitch + "px)", note = r.done === s.total ? secs(r.t) : r.done + " done";
+    if (b.row.style.transform !== move) b.row.style.transform = move;
+    if (b.num.textContent !== note) {
+      b.num.textContent = note;
+      b.lights.forEach(function (l, j) { l.classList.toggle("on", j < r.done); });
+    }
+    here[r.n] = true;
+  });
+  Object.keys(bars).forEach(function (n) { if (!here[n]) { view.parts.list.removeChild(bars[n].row); delete bars[n]; } });
+}
+
+/* A ski race when everyone fits: a lane each, top to bottom in the order they joined, and every problem done is one step down the hill. */
+function hill() {
+  drawn = "race"; shown = "race";
+  if (!bars || !view || view.id !== "hill") {
+    screenFor("hill"); bars = {};
+    var c = el("span.num"); c.id = "clock";
+    add(el("div.a.hillback")); add(el("div.a.finish")); add(el("div.a.rib.racerib", ["Math Race ", c]));
+  }
+  var time = timeLeft(s) <= 0 ? "Time's up!" : secs(Math.max(0, serverNow() - s.opens_at), 1);
+  if ($("clock").textContent !== time) $("clock").textContent = time;
+  var people = s.board.slice().sort(function (a, b) { return a.n - b.n; }), ran = {}, here = {};
+  s.race.forEach(function (r) { ran[r.n] = r; });
+  function near(p, r) { return !!p && Math.abs((ran[p.n] ? ran[p.n].done : 0) - r.done) < 2; }
+  var top = 224, fall = 46, tall = H - 56, pitch = Math.min(60, (tall - top - fall - 26) / people.length), from = 236, to = W - 154;
+  people.forEach(function (p, i) {
+    var r = ran[p.n] || { done: 0 }, b = bars[p.n];
+    if (!b) {
+      b = bars[p.n] = { row: el("div.a.racer"), tag: el("div.tag"), who: el("span.who"), num: el("b.num") };
+      fill(b.tag, [b.who, b.num]); b.row.style.zIndex = i + 1; add(b.row);
+    }
+    if (b.bear !== p.bear || b.name !== p.name) {
+      b.bear = p.bear; b.name = p.name;
+      fill(b.row, [b.tag, bear(p.bear, "", true) || el("i.nobear", "?")]);
+      fitText(b.who, p.name, 150, 34, 25);
+    }
+    var note = r.done === s.total ? secs(r.t) : String(r.done), x = from + (to - from) * r.done / s.total, y = top + fall * r.done / s.total + i * pitch;
+    if (b.num.textContent !== note) b.num.textContent = note;
+    b.row.classList.toggle("home", r.done === s.total); b.row.classList.toggle("odd", i % 2 === 1 && (near(people[i - 1], r) || near(people[i + 1], r)));
+    b.row.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+    here[p.n] = true;
+  });
+  Object.keys(bars).forEach(function (n) { if (!here[n]) { view.node.removeChild(bars[n].row); delete bars[n]; } });
+}
+
+function winners(live) {
+  var appH = H, math = s.game === "math", times = {};
+  if (math) s.race.forEach(function (r) { times[r.n] = r.t; });
+  // the board is in round order; score is the dollars the round paid. After math, what they did stands where the title does
+  var rows = s.board.filter(function (r) { return r.score > 0; }).slice(0, 10).map(function (r) {
+    return { n: r.n, place: r.place, name: r.name, bear: r.bear, title: math ? r.right + " right, " + secs(times[r.n]) : r.title, note: money(r.score) };
+  });
+  var top1 = rows.length && rows[0].place;  // a removed player keeps their place, so this can be 2
+  var first = rows.filter(function (r) { return r.place === top1; }), rest = rows.filter(function (r) { return r.place > top1; });
+  var cw = Math.round(W * 0.51), lx = cw, lw = W - cw;
+  if (screenFor("done:" + s.game + ":" + W)) {
+    view.parts = { list: add(at(el("div.a"), 0, 0, W, appH)), live: live };
+    if (live && first.length) play("win");
+  }
+  var list = view.parts.list;
+  view.node.className = "view " + (view.parts.live ? "go" : "settled");
+  view.parts.live = false;
+  list.textContent = "";
+  if (!first.length) {
+    list.appendChild(at(el("div.a.card.head.sc", GAMES[s.game]), W / 2 - 300, appH * 0.14, 600));
+    list.appendChild(at(el("div.a.card.none", "Nobody won money"), W / 2, appH * 0.56));
+    return;
+  }
+  list.appendChild(at(el("div.a.waterside"), 0, 0, cw));
+  list.appendChild(at(el("h2.a.card.head", GAMES[s.game]), 0, 24, cw));
+  var head = list.lastChild, hs = 76;
+  while (head.scrollWidth > cw && hs > 36) head.style.fontSize = (hs -= 2) + "px";
+  var champ = el("div.champ", first.length === 2 ? [el("div", first[0].name + " &"), el("div", first[1].name)] : first.map(function (r) { return r.name; }).join(" & "));
+  // the round that decided the golden bear: the winner's bear stands there as it was, then turns gold while the room is looking
+  var gold = !!s.gold_round, had = view.parts.bears || {}, turned = [];
+  view.parts.bears = {};
+  first.forEach(function (r) {
+    view.parts.bears[r.n] = r.bear;
+    if (gold && r.bear && (had[r.n] === undefined ? live : !/^gold\//.test(had[r.n]))) turned.push(r.n);  // not on opening the page
+  });
+  var faces = first.slice(0, 3).map(function (r) {
+    var turning = turned.indexOf(r.n) >= 0, face = bear(turning ? r.bear.replace("gold/", "") : r.bear, first.length > 1 ? "two" : "", true);
+    if (turning) new Image().src = "/static/bears/big/" + r.bear + ".png";  // ready before it is needed
+    if (face) face.setAttribute("data-n", r.n);
+    return face;
+  });
+  var wins = gold ? el("div.wins", first.length > 1 ? "win the golden bear" : "wins the golden bear") : null;
+  list.appendChild(at(el("div.a.card.champcard" + (gold ? ".gilded" : ""), [el("div.faces", faces), el("div.medal", nth(top1)), champ, first.length === 1 ? el("div.titled", first[0].title) : null, el("p.num", first[0].note), wins]), 30, 122, cw - 60, appH - 122));
+  if (first.length === 1 && !first[0].bear) champ.setAttribute("data-n", first[0].n);
+  if (turned.length) setTimeout(function () {
+    if (!list.isConnected) return;
+    first.slice(0, 3).forEach(function (r, i) {
+      if (!faces[i] || turned.indexOf(r.n) < 0) return;
+      faces[i].src = "/static/bears/big/" + r.bear + ".png";
+      faces[i].animate([{ transform: "scale(.2) rotate(-30deg)" }, { transform: "scale(1.3) rotate(8deg)", offset: 0.6 }, { transform: "none" }], { duration: 900, easing: "ease-out" });
+    });
+    play("win");
+    wins.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 500, iterations: 3 });
+  }, 1800);
+  var size = first.length === 2 ? 84 : gold ? 124 : 150;
+  champ.style.fontSize = size + "px";
+  while (champ.scrollWidth > cw - 90 && size > 40) champ.style.fontSize = (size -= 2) + "px";
+  if (champ.scrollWidth > cw - 90) { champ.style.whiteSpace = "normal"; champ.style.overflowWrap = "break-word"; }
+  var more = s.joined - rows.length, room = appH - (more > 0 ? 40 : 0), rowH = Math.min(88, room / Math.max(9, rest.length));
+  var top = Math.max(0, (room - rest.length * rowH) / 2);
+  rest.forEach(function (r, i) {
+    var who = el("span.who"), title = el("span.titled"), row = el("div.row.card" + (r.place <= 3 ? ".top3" : ""), [el("i.num", nth(r.place)), bear(r.bear), who, title, el("span.pts.num", r.note)]);
+    at(row, lx, top + i * rowH, lw, rowH);
+    row.setAttribute("data-n", r.n);
+    row.style.animationDelay = 0.2 + (rest.length - 1 - i) * 0.2 + "s";
+    list.appendChild(row);
+    fitText(who, r.name, who.clientWidth, rowH - 10, 36);
+    fitText(title, r.title, title.clientWidth, rowH - 12, 22);
+  });
+  if (more > 0) list.appendChild(at(el("div.a.card.others", "and " + more + " more"), lx + lw / 2, appH - 38));
+}
+
+/* ---- the auction, and the end of the night. A screen is rebuilt when anything on it changes; only the seconds tick in place. */
+var seen = null;  // the last look, so a sound plays on a change and never on opening the page
+var MOST = 14, TURN = 12;  // at the end: players beside the champion at once, and seconds before the next ones when there are more
+function auction(a) {
+  var stale = performance.now() - heard > 3000;  // old news (a slow reply is not lost): nothing is called from it
+  var phase = s.game === "final" ? "final" : a.phase, call_ = a.high && !stale ? going(a) : 0, bid = a.high ? a.high.amount : 0;
+  var was = seen, same = was && was.phase === phase && was.prize === a.prize, fresh = false;
+  if (!stale) {
+    seen = { phase: phase, prize: a.prize, bid: bid, call: call_, at: same ? was.at : serverNow(), crowned: same && was.crowned };
+    if (was && phase === "open") {
+      fresh = !!bid && !(same && was.bid === bid);
+      if (fresh) play("bid");
+      else if (call_ > (same ? was.call : 0)) play(call_ === 2 ? "twice" : "once");
+    }
+    if (was && !same && phase === "sold") play("sold");
+    if (was && !same && phase === "final" && !s.champion) play("win");  // with a champion, the fanfare is for the crown
+  }
+
+  var sales = a.sales.slice().sort(function (x, y) { return x.prize - y.prize; });
+  // the end: the champion with everyone else on both sides, who take turns when they don't all fit
+  var champ = phase === "final" && s.champion, rest = phase === "final" ? s.ranking.filter(function (p) { return !champ || champ.who.every(function (c) { return c.n !== p.n; }); }) : [];
+  var turn = rest.length > MOST ? Math.floor((serverNow() - seen.at) / TURN) % Math.ceil(rest.length / MOST) : 0, ring = false;
+  if (champ && !stale && !seen.crowned) { seen.crowned = true; ring = !!was; }  // once a night; a page just opened is silent
+  var nextUp = a.next || (a.again.length === 1 ? a.again[0] : null);
+  var last = phase === "open" ? !a.next && !a.again.length : !!nextUp && (a.next ? a.next === a.prizes && !a.again.length : true);
+  var label = { setup: "Auction rules next", rules: "Auction rules", open: "Bid on your phone", sold: "Come and get it", passed: "Moving on" }[phase]
+    || (nextUp ? "Next: Prize " + nextUp : "The Auction");
+
+  sky.off = false;
+  $("world").className = phase === "final" ? "m-final" : "m-auction";
+  $("join").hidden = false;
+  $("where").textContent = "";
+  $("in").textContent = label;
+  shown = "auction"; drawn = ""; bars = null;
+  // the champion is rebuilt only for a new champion, so the next players or a late change don't drop the crown again
+  var id = JSON.stringify(phase === "final" ? ["final", champ] : [phase, a.prize, a.prizes, a.next, a.again, a.high, a.last, a.lowest, call_, sales, s.board]);
+  if (screenFor(id)) {
+    if (phase === "final") theEnd(champ, ring);
+    else if (phase === "rules") auctionCard(a);
+    else if (phase === "open") bidding(a, call_, last, fresh);
+    else if (phase === "sold" || phase === "passed") result(a, phase);
+    else betweenPrizes(a, phase, nextUp, last);
+  }
+  if (phase === "final") others(rest, turn);
+  if (phase === "open") {
+    var left = stale ? "Reconnecting" : String(Math.max(0, Math.ceil(a.closes_at - serverNow())));
+    view.parts.secs.parentNode.classList.toggle("stale", stale);
+    if (view.parts.secs.textContent !== left) view.parts.secs.textContent = left;
+  }
+}
+
+/* A box of words as big as fits, up to max. */
+function words(cls, text, w, h, max) {
+  var box = add(el("div" + cls));
+  fitText(box, text, w, h, max);
+  return box;
+}
+function inside(parent, node) { parent.appendChild(node); return node; }
+
+function auctionCard(a) {
+  var lines = auctionRules(a.prizes), no = /^No take backs/;
+  add(el("div.a.ahead.arch", [el("h1", a.prizes === 1 ? "1 prize tonight" : a.prizes + " prizes tonight")]));
+  var card = add(at(el("div.a.arules", [el("p.no", lines.filter(function (l) { return no.test(l); })[0]),
+    el("div.cols", lines.filter(function (l) { return !no.test(l); }).map(function (l) { return el("p", l); }))]), 24, 158, W - 48, H - 56 - 166));
+  shrink(card, 40, function () { return card.scrollHeight > card.clientHeight; });
+}
+
+/* Everyone's money, richest first: a column for every 14 players. */
+function balances(x, w) {
+  var people = s.board, cols = Math.max(1, Math.ceil(people.length / 14)), per = Math.ceil(people.length / cols);
+  var pitch = Math.min(56, (H - 56 - 100) / Math.max(1, per)), cw = (w - 48) / cols;
+  add(at(el("h2.a.money", "Bear Bucks"), x + 24, 22));
+  people.forEach(function (p, i) {
+    var who = el("span.who"), row = add(at(el("div.a.row.bal", [bear(p.bear), who, el("b.num", money(p.score))]),
+      x + 24 + Math.floor(i / per) * cw, 86 + (i % per) * pitch, cw - 6, pitch - 4));
+    fitText(who, p.name, who.clientWidth, pitch - 4, Math.min(34, pitch * 0.66));
+    row.querySelector("b").style.fontSize = Math.min(46, pitch * 0.85) + "px";
+  });
+}
+
+function andList(n) { return n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1]; }
+
+function betweenPrizes(a, phase, nextUp, last) {
+  var sw = Math.round(W * 0.38), tall = H - 56, many = a.prizes === 1 ? "1 prize" : a.prizes + " prizes";
+  var back = phase === "between" ? a.again : [], under = a.next && back.length;  // cancelled, undone or no bids
+  var say = phase === "setup" ? ["The", "Auction", a.prizes ? many : ""]
+    : nextUp ? [last ? "Last prize" : "Prize", String(nextUp), "of " + a.prizes]
+    : back.length ? ["Prizes", andList(back).replace(/ /g, back.length < 3 ? "\u00a0" : " "), "of " + a.prizes] : ["All", "Sold", many];
+  add(at(el("div.a.side"), 0, 0, sw, tall));
+  add(at(el("div.a.goldarch.arch"), 40, 48, sw - 80, tall - 48));
+  [[under ? 130 : 170, 110, 96], [under ? 240 : 280, under ? 230 : 280, nextUp && phase !== "setup" ? 300 : 120], [under ? 480 : 570, 100, 96]].forEach(function (spot, i) {
+    at(words(".a.d.onarch", say[i], sw - 110, spot[1], spot[2]), 40, spot[0], sw - 80, spot[1]);
+  });
+  if (under) {
+    var still = add(at(el("div.a.onarch.still"), 50, 590, sw - 100, 110));
+    fitWrap(still, "Still to go: " + (back.length > 1 ? "Prizes " : "Prize ") + andList(back), sw - 110, 100, 34);
+  }
+  balances(sw, W - sw);
+}
+
+function bidding(a, call_, last, fresh) {
+  var rw = Math.max(420, Math.round(W * 0.353)), lw = W - rw;
+  if (call_ === 2) view.node.classList.add("twice");
+  add(el("div.a.top", [el("span.d", "Prize " + a.prize + " of " + a.prizes), last ? el("strong.d", "Last prize") : null, el("em", "No take backs")]));
+  var price = add(at(el("div.a.price"), 0, 88, lw, H - 56 - 88));
+  var lab = ["High bid", "Going once", "Going twice"][call_];
+  if (!a.high) lab = "First bid";
+  inside(price, words(".d.lab", lab, lw - 40, 130, call_ ? 124 : 52));
+  inside(price, words(".d.amt" + (fresh ? ".pop" : ""), money(a.high ? a.high.amount : a.lowest), lw - 60, 300, call_ === 2 ? 246 : 320));
+  var who = inside(price, add(el("div.d.who")));
+  who.style.width = lw - 80 + "px";
+  var face = a.high && bear(a.high.bear, "", true), nameBox = el("div");
+  fill(who, [face, nameBox]);
+  fitText(nameBox, a.high ? a.high.name : "or more", lw - (face ? 250 : 110), 120, call_ === 2 ? 108 : 120);
+
+  var secsBox = el("strong");
+  add(at(el("div.a.tclock.arch", [secsBox, el("span.d", "seconds")]), lw + 40, 112, rw - 80, 318));
+  view.parts.secs = secsBox;
+  a.last.slice(0, 4).forEach(function (b, i) {
+    var name = el("span.who.d"), row = add(at(el("div.a.row.bal.last", [bear(b.bear), name, el("b.num", money(b.amount))]), lw + 20, 446 + i * 63, rw - 40, 58));
+    fitText(name, b.name, name.clientWidth, 54, 34);
+  });
+}
+
+function result(a, phase) {
+  var w = Math.min(900, W - 80), sale = a.sales.filter(function (x) { return x.prize === a.prize; })[0];
+  var card = add(at(el("div.a.sold.arch", [el("div.d.lab", "Prize " + a.prize)]), (W - w) / 2, 24, w, H - 56 - 24));
+  if (phase === "passed" || !sale) {
+    inside(card, el("h2", "No bids"));
+    inside(card, el("p.later", "It can come back later."));
+    return;
+  }
+  inside(card, el("h2", "Sold"));
+  var face = bear(sale.bear, "", true), name = el("div.d.name");
+  inside(card, el("div.buyer", [face, name]));
+  fitText(name, sale.name, w - (face ? 270 : 80), 180, 170);
+  inside(card, el("div.d.cost", money(sale.amount)));
+}
+
+/* Everyone else, by what they won in the games, half on each side of the champion. The rows stay up in the sky, over the
+   fireworks, so the mountains show. */
+function others(rest, turn) {
+  var id = JSON.stringify([rest, turn]);
+  if (view.parts.others && view.parts.others.id === id) return;
+  if (view.parts.others) view.parts.others.nodes.forEach(function (n) { n.remove(); });
+  var show = rest.slice(turn * MOST, (turn + 1) * MOST), half = Math.ceil(show.length / 2), w = sideWidth(), rh = 73, tight = W < 1200 ? ".tight" : "";  // an old, squarer screen
+  view.parts.others = { id: id, nodes: show.map(function (p, i) {
+    var right = i >= half, who_ = el("span.who"), k = p.prizes.length, got = k ? (k === 1 ? "Prize " : "Prizes ") + p.prizes.join(", ") : "No prize", small = el("small", got);
+    var row = add(at(el("div.a.row.runner" + tight, [el("i", p.won > 0 ? nth(p.place) : ""), bear(p.bear), el("div.whose", [who_, small]), el("b.num", money(p.won))]),
+      right ? W - w - 26 : 26, 34 + (right ? i - half : i) * rh, w, rh - 14));
+    fitText(who_, p.name, who_.clientWidth, 32, 28);
+    while (small.scrollWidth > small.clientWidth && k > 1) small.textContent = "Prizes " + p.prizes.slice(0, --k).join(", ") + " + " + (p.prizes.length - k) + " more";
+    if (small.scrollWidth > small.clientWidth) small.textContent = p.prizes.length + " prizes";
+    return row;
+  }) };
+}
+function sideWidth() { return Math.min(400, Math.round(W * .295)); }
+
+/* Who won the most in the games. The crown drops on their bear; where it sits on each head is in crowns.js. Up to three
+   tied champions stand side by side; more than that are names. */
+function theEnd(c, ring) {
+  var side = sideWidth() + 26, mid = W - 2 * side;
+  if (!c) {  // nobody won a dollar
+    var end = el("span", "That's a wrap");
+    add(el("div.a.champback"));
+    add(at(el("h1.a.shout.champhead", [end]), side, 300, mid));
+    return shrink(end, 84, function () { return end.offsetWidth > mid - 40; });
+  }
+  var who = c.who, tie = who.length > 1, names = andList(who.map(function (p) { return p.name; })), faces = who.length <= 3;
+  var still = view;
+  add(el("div.a.champback"));
+  var head = el("span", tie ? "Champions" : "Champion");
+  add(at(el("h1.a.shout.champhead", [head, el("small", "of the night")]), side, 32, mid));
+  shrink(head, 100, function () { return head.offsetWidth > mid - 40; }, 50);
+  var name = el("div.d"), plate = el("div.plate", [faces ? name : null, el("p", "won " + money(c.won) + (tie ? " each" : "") + " in the games")]);
+  add(el("div.a.champfoot", [plate]));
+  if (faces) fitText(name, names, mid + 60, 104, 84);
+  var floor = plate.parentNode.offsetTop, crowns = [], cw = Math.min(440, (mid - 12) / who.length);
+  function crown(x, y, k) {
+    var i = add(el("img.a.crown"));
+    i.src = "/static/art/crown.png"; i.alt = "";
+    crowns.push(at(i, x, y, 210 * k));
+  }
+  if (faces) who.forEach(function (p, i) {
+    var size = Math.floor(Math.min(400, cw - 12, (floor - 190) / 1.35)), k = size / 360;
+    var x = W / 2 + (i - (who.length - 1) / 2) * cw - size / 2, y = floor - size - 4;
+    var face = bear(p.bear, "", true), spot = face && CROWNS[p.bear.replace("gold/", "")] || [75, -110];
+    if (face) { face.className += " a"; add(at(face, x, y, size, size)); }
+    else { add(at(el("div.a.champq.arch", "?"), x + size * 0.14, y + size * 0.12, size * 0.72, size * 0.88)); spot = [75, -90]; }
+    crown(x + spot[0] * k, y + spot[1] * k, k);
+    if (face) face.animate([{ transform: "none" }, { transform: "translateY(12px) scaleY(.95)" }, { transform: "none" }], { duration: 260, delay: 745 });
+  });
+  else {
+    var box = add(at(el("div.a.champnames.d"), side, 390, mid, floor - 406));
+    fitWrap(box, names, mid - 40, floor - 430, 84);
+    crown(W / 2 - 105, 196, 1);
+  }
+  crowns.forEach(function (i) {
+    i.animate([{ transform: "translateY(-620px) rotate(-25deg)" }, { transform: "translateY(0) rotate(4deg)", offset: 0.55, easing: "ease-out" },
+      { transform: "translateY(-46px) rotate(-5deg)", offset: 0.75, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: "none" }],
+      { duration: 900, delay: 250, fill: "backwards", easing: "cubic-bezier(.5,0,1,.6)" });
+  });
+  if (ring) setTimeout(function () { if (view === still) play("win"); }, 745);
+}
+
+addEventListener("resize", fitWindow);
+fitWindow();
+if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("900 20px Big"), document.fonts.load("800 20px Fig")]).then(fitWindow, function () {});
+</script>
+</body>
+</html>

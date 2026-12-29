@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - saved:/app/data  # the game, so a restart picks up where it stopped
+      - ./party.toml:/app/party.toml:ro
+      - ./questions.toml:/app/questions.toml:ro
+volumes:
+  saved:

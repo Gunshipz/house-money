@@ -1,0 +1,189 @@
+# The questions for your party. Edit this file, then restart the server.
+# The questions and answers below are samples. Swap in your own any time.
+#
+# Add a question: copy one [[trivia]] or [[movies]] block and change the words.
+#   Trivia needs 1 right answer and 3 wrong ones. A movie needs 1 title and 5 wrong titles.
+#   Keep them short so they fit on a phone.
+# Answers are shuffled for you, so the order here does not matter.
+# Video id: in https://www.youtube.com/watch?v=abc123XYZ_0 the id is abc123XYZ_0 (the part after v=).
+# Start second: play the video, pause where the clip should begin, and count in seconds
+#   (1:05 is 65). Or right-click the video and pick "Copy video URL at current time": the t= number is it.
+#   The clip plays 10 seconds. Pick a part that does not say or show the title.
+#   Some videos cannot be embedded or get taken down, so test each clip on the big screen first.
+#
+# Spoiler warning: anyone who can read this file can see all the answers.
+
+[warmup]
+question = "Which animal says \"moo\"?"
+right = "A cow"
+wrong = ["A duck", "A cat", "A frog"]
+
+[[trivia]]
+question = "What is the little dot over a lowercase i called?"
+right = "A tittle"
+wrong = ["A jot", "A speck", "A pip"]
+
+[[trivia]]
+question = "What is the plastic tip on the end of a shoelace called?"
+right = "An aglet"
+wrong = ["A ferret", "An eyelet", "A grommet"]
+
+[[trivia]]
+question = "What is a baby porcupine called?"
+right = "A porcupette"
+wrong = ["A quillet", "A pricklet", "A needling"]
+
+[[trivia]]
+question = "Which animals sometimes hold paws while napping afloat?"
+right = "Sea otters"
+wrong = ["Beavers", "Harbor seals", "Walruses"]
+
+[[trivia]]
+question = "How many bones are in a giraffe's neck?"
+right = "Seven"
+wrong = ["Nine", "Twenty", "Thirty"]
+
+[[trivia]]
+question = "Which bird can fly backward?"
+right = "Hummingbird"
+wrong = ["Swallow", "Falcon", "Woodpecker"]
+
+[[trivia]]
+question = "Which mammal can truly fly, not just glide?"
+right = "Bat"
+wrong = ["Flying squirrel", "Sugar glider", "Colugo"]
+
+[[trivia]]
+question = "Which of these animals has no brain?"
+right = "Jellyfish"
+wrong = ["Octopus", "Seahorse", "Earthworm"]
+
+[[trivia]]
+question = "In which animal does the dad carry the babies until birth?"
+right = "Seahorse"
+wrong = ["Penguin", "Clownfish", "Sea turtle"]
+
+[[trivia]]
+question = "What is a rhino's horn mostly made of?"
+right = "Keratin, like hair"
+wrong = ["Ivory, like tusks", "Solid bone", "Rubbery cartilage"]
+
+[[trivia]]
+question = "In what part of your body is your smallest bone?"
+right = "Ear"
+wrong = ["Nose", "Toe", "Finger"]
+
+[[trivia]]
+question = "What is the hardest stuff in your body?"
+right = "Tooth enamel"
+wrong = ["Thigh bone", "Skull bone", "Fingernails"]
+
+[[trivia]]
+question = "Which chess piece can only move diagonally?"
+right = "The bishop"
+wrong = ["The rook", "The knight", "The king"]
+
+[[trivia]]
+question = "Which food can stay good for thousands of years if sealed?"
+right = "Honey"
+wrong = ["Butter", "Cheese", "Peanut butter"]
+
+[[trivia]]
+question = "Why do apples float in water?"
+right = "They are about 25% air"
+wrong = ["Their skin is waxy", "They are full of oil", "The core is hollow"]
+
+[[trivia]]
+question = "What are the holes in Swiss cheese called?"
+right = "Eyes"
+wrong = ["Pores", "Wells", "Pockets"]
+
+[[trivia]]
+question = "Which frozen treat was invented by an 11-year-old?"
+right = "The Popsicle"
+wrong = ["The snow cone", "The fudge bar", "The ice cream cone"]
+
+[[trivia]]
+question = "What melted in a pocket and led to the microwave oven?"
+right = "A candy bar"
+wrong = ["A crayon", "A stick of butter", "A birthday candle"]
+
+[[trivia]]
+question = "What was the first toy ever advertised on TV?"
+right = "Mr. Potato Head"
+wrong = ["Slinky", "Barbie", "Hula Hoop"]
+
+[[trivia]]
+question = "How many keys does a standard piano have?"
+right = "88"
+wrong = ["66", "76", "100"]
+
+[[movies]]
+title = "Toy Story"
+year = 1995
+video = "g2IF5NG2vU4"
+start = 20
+wrong = ["Toy Story 2", "Toy Story 3", "Lightyear", "Small Soldiers", "The Indian in the Cupboard"]
+
+[[movies]]
+title = "Ghostbusters"
+year = 1984
+video = "iED03g1KJIE"
+start = 36
+wrong = ["Ghostbusters II", "Gremlins 2", "Men in Black", "Honey, I Blew Up the Kid", "Monsters vs. Aliens"]
+
+[[movies]]
+title = "How to Train Your Dragon"
+year = 2010
+video = "ZDyEERuK31Y"
+start = 21
+wrong = ["How to Train Your Dragon 2", "Eragon", "Raya and the Last Dragon", "Pete's Dragon", "Dragonheart"]
+
+[[movies]]
+title = "Elf"
+year = 2003
+video = "H9auMPx1WVE"
+start = 6
+wrong = ["The Santa Clause", "Fred Claus", "The Polar Express", "Arthur Christmas", "Jingle All the Way"]
+
+[[movies]]
+title = "Paddington"
+year = 2014
+video = "3EnoCe7DinU"
+start = 30
+wrong = ["Paddington 2", "Paddington in Peru", "Christopher Robin", "Ted", "Peter Rabbit"]
+
+[[movies]]
+title = "The Wizard of Oz"
+year = 1939
+video = "louBM-Mix7s"
+start = 12
+wrong = ["Return to Oz", "Oz the Great and Powerful", "The Wiz", "Babes in Toyland", "Alice in Wonderland"]
+
+[[movies]]
+title = "Kung Fu Panda"
+year = 2008
+video = "0_1NU60qHWs"
+start = 22
+wrong = ["Kung Fu Panda 2", "Kung Fu Panda 3", "Zootopia", "Over the Hedge", "The Bad Guys"]
+
+[[movies]]
+title = "The Sound of Music"
+year = 1965
+video = "pLm07s8fnzM"
+start = 30
+wrong = ["My Fair Lady", "The King and I", "Oliver!", "Annie", "Nanny McPhee"]
+
+[[movies]]
+title = "Happy Feet"
+year = 2006
+video = "ymA7OFZ9lF0"
+start = 30
+wrong = ["Happy Feet Two", "Penguins of Madagascar", "March of the Penguins", "Mr. Popper's Penguins", "Open Season"]
+
+[[movies]]
+title = "Ice Age"
+year = 2002
+video = "_LKe8V-h7h8"
+start = 46
+wrong = ["Ice Age: The Meltdown", "Ice Age: Dawn of the Dinosaurs", "Ice Age: Continental Drift", "The Croods", "Open Season 2"]

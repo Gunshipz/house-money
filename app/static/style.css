@@ -1,0 +1,50 @@
+/* Prime time: a quiz show in flat blocks. Shared by every page: type, colours, buttons, cards, sign-in.
+   phone.css, tv.css and host.css hold the rest. One shape, the stage arch (.arch). No textures, gradients, shadows or glows.
+   Text pairs that are allowed: ink on water, gold, ice or snow; snow on lake or ink; lake on snow or gold; gold on lake or ink.
+   Water (turquoise) is light: as text it goes on ink only (on lake too on phones, never on the big screen). */
+@font-face { font-family: "Big"; src: url(/static/art/shoulders900.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Fig"; src: url(/static/art/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+:root {
+  color-scheme: only light;  /* or Android forced dark turns the ink light and leaves the paper light */
+  --lake: #073b5c; --water: #52d6d3; --ice: #c8e3e3; --snow: #f0f8f7; --ink: #0c1c2b; --gold: #ffc53d; --soft: #34495a;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { font: 600 19px/1.35 Fig, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--snow); -webkit-tap-highlight-color: transparent; }
+h1, h2, .big, .d { font-family: Big, Impact, "Arial Narrow", sans-serif; font-weight: 900; line-height: .95; text-transform: uppercase; }
+button, input, select { font: inherit; color: inherit; border-radius: 0; }
+button { touch-action: manipulation; -webkit-user-select: none; user-select: none; cursor: pointer; border: 3px solid var(--ink); background: var(--snow); color: var(--ink); padding: 10px 18px; min-height: 56px; font-weight: 800; }
+button.go { background: var(--water); border-color: var(--water); color: var(--ink); font: 900 34px/1 Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; width: 100%; min-height: 68px; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 4px solid #2457a8; outline-offset: 2px; }
+body, .num, button, input, .choice { font-variant-numeric: lining-nums tabular-nums; }
+.water { background: var(--water); color: var(--ink); }
+.lake { background: var(--lake); color: var(--snow); }
+.gold { background: var(--gold); color: var(--ink); }
+.ink { background: var(--ink); color: var(--snow); }
+.arch { border-radius: 999px 999px 0 0; }
+/* A to D (to F) each own a block and a letter, on phones and on the big screen: put .a0 to .a5 on the block, .L.arch on its letter */
+.a0 { background: var(--water); color: var(--ink); } .a1 { background: var(--lake); color: var(--snow); } .a2 { background: var(--gold); color: var(--ink); }
+.a3 { background: var(--ink); color: var(--snow); } .a4 { background: #6e3b17; color: var(--snow); } .a5 { background: #6b2a5b; color: var(--snow); }
+/* the logo's lettering: gold, slanted, outlined in ink. The outline is drawn with shadows because old phones paint a text stroke over the letters. */
+.shout { color: var(--gold); transform: rotate(-3deg) skewX(-6deg); letter-spacing: .02em;
+  text-shadow: .07em 0 var(--ink), -.07em 0 var(--ink), 0 .07em var(--ink), 0 -.07em var(--ink), .05em .05em var(--ink), -.05em .05em var(--ink), .05em -.05em var(--ink), -.05em -.05em var(--ink), .03em .11em var(--ink), -.03em .11em var(--ink), .08em .09em var(--ink); }
+/* and its ribbon */
+.rib { background: var(--ink); color: var(--snow); font: 900 48px/1 Big, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; white-space: nowrap; padding: .36em .7em .28em; transform: rotate(-3deg) skewX(-10deg); }
+.bear { display: block; object-fit: contain; }
+.L { flex: none; display: flex; align-items: center; justify-content: center; font-family: Big, Impact, "Arial Narrow", sans-serif; font-weight: 900; background: var(--snow); color: var(--ink); }
+.a2 .L { background: var(--ink); color: var(--snow); }
+.card { background: var(--snow); color: var(--ink); border: 3px solid var(--ink); }
+.soft { color: var(--soft); }
+.err { color: var(--lake); font-weight: 800; min-height: 1.4em; }
+#offline { position: fixed; left: 0; right: 0; top: 0; z-index: 50; padding: 10px; background: var(--ink); color: var(--gold); text-align: center; font-weight: 800; }
+/* signing in, on the host pages and the big screen */
+#start { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: var(--water); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+#start h1 { font-size: 64px; }
+#start input { font-size: 28px; font-weight: 700; padding: 12px; width: 300px; min-height: 68px; text-align: center; color: var(--ink); background: var(--snow); border: 0; margin: 20px 0 8px; }
+#start .err { color: var(--ink); }
+#start button { width: 300px; background: var(--gold); border-color: var(--gold); color: var(--ink); }
+#start a { margin-top: 18px; padding: 10px 24px; font-size: 18px; font-weight: 800; color: var(--ink); text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media print { body { background: #fff; color: #000; font-size: 12px; } .noprint { display: none; } }

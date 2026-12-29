@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<title>Players</title>
+<link rel="icon" href="/static/art/icon.png">
+<link rel="apple-touch-icon" href="/static/art/icon.png">
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/host.css?v=1">
+</head>
+<body>
+<div id="offline" role="status" hidden>Reconnecting…</div>
+<form id="start" hidden>
+  <h1>Players</h1>
+  <input id="code" type="text" autocapitalize="off" autocomplete="off" aria-label="Host code" placeholder="Host code">
+  <p class="err" id="bad" role="alert"></p>
+  <button class="go">Open</button>
+</form>
+<div class="host keeper" id="host" hidden>
+  <div id="players-part">
+    <div class="counts" id="counts"></div>
+    <input id="find" type="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Find a player" placeholder="Find a player">
+    <div id="players"></div>
+    <p class="none" id="none" hidden>No player by that name.</p>
+    <section id="edit" hidden></section>
+  </div>
+  <div id="more" hidden>
+    <h2>Other screens</h2>
+    <a class="link" href="/" target="_blank">Guest view</a>
+    <a class="link" href="/screen" target="_blank">Big screen</a>
+    <h2>Who can get in</h2>
+    <div id="door"></div>
+    <h2>Resets</h2>
+    <div id="resets"></div>
+  </div>
+  <p class="err" id="err" role="alert"></p>
+  <div class="dock" id="dock"><div><button class="go" id="main"></button><button id="force" hidden></button></div></div>
+</div>
+<script src="/party.js"></script>
+<script src="/static/common.js?v=1"></script>
+<script>
+var last, box = $("edit"), refresh = hostPage(function (s) {
+  last = s;
+  var here = s.players.filter(function (p) { return !p.away; }).length;
+  var q = !GAMES[s.game] ? (s.game === "final" ? ["Results", "showing"] : ["Join", "screen showing"])
+    : s.game === "auction" ? ["On", "auction"]
+    : s.game === "math" ? [s.phase === "done" ? "Done" : s.phase === "open" ? "On" : "Next", "math race"]
+    : [(s.phase === "done" ? s.total : s.q + 1) + "/" + s.total, { warmup: "warm-up", movies: "movie", trivia: "trivia" }[s.game] + " question"];
+  part("counts", [s.joined, here, q], function () {
+    return [[s.joined, s.joined === 1 ? "player" : "players"], [here, "playing now"], q].map(function (c) { return el("div.card", [el("b.num", c[0]), el("span", c[1])]); });
+  });
+  part("door", [s.closed, s.pages_open], function () {
+    return [reset(s.closed ? "Open the door again" : "Close the door to new players", s.closed ? "Closed: nobody new can join, and nobody you removed can come back. Anyone playing can still get back in." : "Stops made-up players, and keeps out anyone you removed. Anyone playing can still get back in.", { action: s.closed ? "open" : "close" }),
+      el("div.reset", el("p", "Host pages open right now: " + s.pages_open + ". More than your own? Someone else has the code."))];
+  });
+  list(); moved(s);
+});
+setInterval(function () { $("dock").hidden = !box.hidden; }, 200);  // out of the way of Save
+$("host").insertBefore(navBar("admin"), $("host").firstChild);
+/* Players and More are one page: #more shows the resets and links, the plain address shows the players. */
+function view() {
+  var more = location.hash === "#more";
+  $("more").hidden = !more; $("players-part").hidden = more;
+  if (more && !box.hidden) { box.hidden = true; list(); }
+  [].forEach.call(document.querySelectorAll(".nav a"), function (l) { l.className = l.getAttribute("href") === (more ? "/admin#more" : "/admin") ? "here" : ""; });
+  scrollTo(0, 0);
+}
+window.addEventListener("hashchange", view);
+$("find").oninput = filter;
+
+/* The list holds still while someone is being edited, so money arriving never moves the form or close the keyboard. */
+function list() {
+  if (!box.hidden) {  // only the balance line moves under the host's thumbs
+    last.players.forEach(function (p) { if (p.n === editing) $("bal").textContent = money(p.score); });
+    return;
+  }
+  part("players", [last.players, last.math_done], function () {
+    return last.players.slice().sort(function (a, b) { return a.place - b.place || a.n - b.n; }).map(function (p) {
+      var b = el("button", "Edit");
+      var row = el("div.row", [el("span.place.num", p.place + "."),
+        el("span.who", [p.name + (p.away ? " (away)" : ""), el("div.soft", p.title)]),
+        el("strong.total.num", money(p.score)), b,
+        el("div.scores.soft.num", "Trivia " + money(p.scores.trivia) + " · Movies " + money(p.scores.movies) + " · Math " + money(p.scores.math))]);
+      row.setAttribute("data-name", p.name.toLowerCase());
+      // the list may have been holding still, so take the player as they are now
+      b.onclick = function () { edit(last.players.filter(function (x) { return x.n === p.n; })[0] || p, last.math_done, row); };
+      return row;
+    }).concat(last.players.length ? [] : [el("p.soft", "Nobody has joined yet.")]);
+  });
+  filter();
+}
+function filter() {
+  var want = $("find").value.trim().toLowerCase(), rows = $("players").querySelectorAll(".row"), found = 0;
+  [].forEach.call(rows, function (r) { r.hidden = r.getAttribute("data-name").indexOf(want) < 0; if (!r.hidden) found++; });
+  $("none").hidden = !rows.length || found > 0;
+}
+fill($("resets"), [
+  reset("Restart " + GAMES.trivia, "Clears trivia answers and the money they paid. Keeps players and the other games.", { action: "restart", game: "trivia" }),
+  reset("Restart " + GAMES.movies, "Clears movie answers and the money they paid. Keeps players and the other games.", { action: "restart", game: "movies" }),
+  reset("Restart " + GAMES.math, "Clears math results and the money they paid. Keeps players and the other games.", { action: "restart", game: "math" }),
+  reset("Clear the auction", "Every sale is undone and the money comes back. The prize count is cleared too.", { action: "clear" }),
+  reset("Clear every score, keep the players", "Everyone back to $100, no sales, and the join screen. Everyone stays joined.", { action: "reset" }),
+  reset("Start over with nobody joined", "Removes every player, score and sale. Phones go back to joining.", { action: "empty" })
+]);
+function reset(label, line, body) { return el("div.reset", [twice(el("button"), label, body), el("p", line)]); }
+
+view();
+
+function send(path, body) {
+  $("err").textContent = "";
+  return call(path, body).then(function () { box.hidden = true; refresh(); return true; }, function (e) {
+    $("err").textContent = e.status ? e.message
+      : path === "/api/host/edit" ? "No connection. Check the balance above before you save again."  // it may have been saved, and money adds up
+      : "No connection. Try again."; refresh();
+  });
+}
+function act(body) { return body.action === "reveal" ? sent(body) : send("/api/host/act", body); }
+
+/* The form is drawn once and left alone, so money arriving meanwhile never erases what is being typed. */
+var editing, PAGE = Math.random().toString(36).slice(2, 10);
+function edit(p, mathDone, row) {
+  function field(label, value, step, max) {
+    var i = el("input"); i.value = value;
+    if (step) { i.type = "number"; i.step = step; i.min = 0; i.max = max; i.setAttribute("inputmode", "decimal"); } else i.maxLength = 20;
+    return { box: el("label", [label, i]), input: i, was: i.value };
+  }
+  var name = field("Name", p.name), dollars = field("Dollars", "", 1, 99999);
+  // a phone's number pad has no minus key, so which way is a menu
+  var way = el("select", [el("option", "Add money"), el("option", "Take money away")]);
+  var right = field("Math right, of 15", mathDone && p.math ? p.math.right : "", 1, 15), t = field("Math time, seconds", mathDone && p.math ? p.math.t : "", 0.01, 3600);
+  var bal = el("strong", money(p.score)); bal.id = "bal"; editing = p.n;
+  var save = el("button.go", "Save"), cancel = el("button", "Cancel");
+  name.input.required = true;
+  right.input.disabled = t.input.disabled = !mathDone;
+  cancel.type = "button"; cancel.onclick = function () { box.hidden = true; $("err").textContent = ""; list(); };
+  var kick = twice(el("button"), "Remove " + p.name, { action: "kick", n: p.n }); kick.type = "button";
+  var f = el("form.stack", [name.box, el("p.bal", ["Balance now ", bal]), el("label", ["Correction", way]), dollars.box,
+    right.box, t.box, mathDone ? null : el("p.soft", "Math can be changed once the race is over."), save, cancel, kick]);
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var body = { n: p.n, page: PAGE, name: name.input.value, money: (way.selectedIndex ? -1 : 1) * Number(dollars.input.value) };
+    if (right.input.value !== right.was || t.input.value !== t.was) {
+      if (right.input.value !== "") body.right = Number(right.input.value);
+      if (t.input.value !== "") body.t = Number(t.input.value);
+    }
+    send("/api/host/edit", body).then(function (ok) {
+      if (ok) call("/api/host").then(function (s) {  // say what the server now holds, not what was typed
+        s.players.forEach(function (x) { if (x.n === p.n) $("err").textContent = "Saved. " + x.name + " now has " + money(x.score) + "."; });
+      }, function () { $("err").textContent = "Saved."; });
+    });
+  };
+  fill(box, [f]);
+  row.parentNode.insertBefore(box, row.nextSibling);
+  box.hidden = false; row.scrollIntoView();
+}
+</script>
+</body>
+</html>
